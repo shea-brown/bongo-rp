@@ -65,12 +65,12 @@ You need s&box from Steam, with the editor.
    the map to `emrald.rockford`.
 
 To run a server other people can join, change `Org` and `Ident` in `game/sandbox.sbproj` to your own sbox.game
-organisation and publish it from the editor. Players' clients download the game from sbox.game, so nobody can join a
-game that was never published. Then start a dedicated server with your package and the map, for example
-`+game yourorg.yourgame emrald.rockford`.
-
-Staff are Superuser owners, or anyone at Superuser level 50 or above (`bongo.staff.level`). Superuser's README
-explains owners and ranks.
+organisation, delete its `WorkshopId` line (it points at my Workshop item, and uploading to someone else's fails)
+and publish it from the editor. Players' clients download the game from sbox.game, so nobody can join a game that
+was never published. Then start a dedicated server with your package and the map, for example
+`+game yourorg.yourgame emrald.rockford`, and make yourself a Superuser owner so you have admin.
+[HOSTING.md](HOSTING.md) walks through all of that, plus where the server keeps its data and how to change the radio
+stations.
 
 ## Where things are
 

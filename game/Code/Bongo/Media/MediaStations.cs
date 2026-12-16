@@ -10,11 +10,15 @@ public sealed record MediaStation( string Title, string Genre, string Url )
 /// bongo.game media, first slice (docs/media-radios-tvs.md, "Built: first slice"): the preset stations and the host's
 /// check on any link a player pastes.
 ///
-/// The presets ship with no URLs on purpose: no stream is baked into the package (Steam's content check scans it,
-/// and which stations to carry is our call, open question 9). The host fills them from a data file it reads at
-/// start and on <c>/mediatest reload</c>: <c>bongo/media/stations.json</c> in the host's data folder, a JSON list of
-/// <c>{ "Title": "...", "Genre": "...", "Url": "https://..." }</c>. When that file has entries they replace the
-/// built-in list. Until then the radios play pasted links (<c>/music link &lt;url&gt;</c>, we: "anyone, any link").
+/// The presets: <see cref="BuiltIn"/>, a few live internet stations (credited in CREDITS.md and the Credits tab), so
+/// radios, car radios and the ambient radios in shops play on a fresh server. A host changes them with a data file it
+/// reads at start and on <c>/mediatest reload</c>: <c>bongo/media/stations.json</c> in the host's data folder, a JSON
+/// list of <c>{ "Title": "...", "Genre": "...", "Url": "https://..." }</c>. When that file has entries they replace the
+/// built-in list; an empty list (<c>[]</c>) means no presets at all. Players can always paste links too
+/// (<c>/music link &lt;url&gt;</c>, unless <c>bongo.media.allow_links</c> is 0).
+///
+/// The URLs live in code rather than in an asset: code goes to sbox.game with the package, assets go up on the
+/// Workshop item, which Steam's content check scans.
 ///
 /// What plays (engine 26.12, read from Sandbox.Engine's XML docs and IL): <see cref="MusicPlayer.PlayUrl"/> takes only
 /// http(s) links that <see cref="Http.IsAllowed"/> passes (no IP addresses, nothing resolving to a private range) and
@@ -26,16 +30,17 @@ public static class MediaStations
 {
 	public const string DataPath = "bongo/media/stations.json";
 
-	/// <summary>Built-in genres, no sources yet: we pick the stations (open question 9).</summary>
+	/// <summary>
+	/// The default stations (picked 2026-12-14 for quiet shop music): MP3 streams, live from each station, nothing
+	/// bundled. Credited in CREDITS.md and <c>Credits.cs</c>; change both when this list changes.
+	/// </summary>
 	public static readonly MediaStation[] BuiltIn =
 	[
-		new( "Rockford Pop", "Pop", "" ),
-		new( "Rockford Rock", "Rock", "" ),
-		new( "Rockford Hip-Hop", "Hip-hop", "" ),
-		new( "Rockford Lo-fi", "Lo-fi", "" ),
-		new( "Rockford Jazz", "Jazz", "" ),
-		new( "Rockford Classical", "Classical", "" ),
-		new( "Rockford Talk", "Talk", "" ),
+		new( "SomaFM Groove Salad", "Chill", "https://ice4.somafm.com/groovesalad-128-mp3" ),
+		new( "SomaFM Secret Agent", "Lounge", "https://ice6.somafm.com/secretagent-128-mp3" ),
+		new( "SomaFM Lush", "Chill", "https://ice6.somafm.com/lush-128-mp3" ),
+		new( "REYFM Lofi", "Lo-fi", "https://listen.reyfm.de/lofi_320kbps.mp3" ),
+		new( "Smooth Chill", "Chill", "https://media-ssl.musicradio.com/ChillMP3" ),
 	];
 
 	static MediaStation[] _loaded;
@@ -60,6 +65,12 @@ public static class MediaStations
 			if ( FileSystem.Data is not null && FileSystem.Data.FileExists( DataPath ) )
 			{
 				var list = JsonSerializer.Deserialize<List<MediaStation>>( FileSystem.Data.ReadAllText( DataPath ) );
+				if ( list is { Count: 0 } )
+				{
+					Log.Info( $"[Media] {DataPath} is an empty list: no preset stations (players can still paste links)." );
+					return [];
+				}
+
 				var good = list?.Where( x => x is not null && !string.IsNullOrWhiteSpace( x.Title ) ).ToArray() ?? [];
 				if ( good.Length > 0 )
 				{

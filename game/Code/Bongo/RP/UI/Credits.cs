@@ -72,9 +72,9 @@ public static class Credits
 			new( "Car Lock", "hz37", "CC0", "Car lock and unlock chirps", "freesound.org/s/396448" ),
 			new( "Metal barrier opening, power window raised", "BigSoundBank", "CC0", "Sliding gates and parking barriers", "bigsoundbank.com" ),
 			new( "Door lock sounds", "From DarkRP for s&box (recording's origin not stated)", "licence unconfirmed", "Locking and unlocking doors", "github.com/sousou63/DarkRP" ),
-			new( "Radio stations: SomaFM Groove Salad, Secret Agent and Lush", "SomaFM", "Streamed live, not included in the game", "Store and ambient radios", "somafm.com" ),
-			new( "Radio station: REYFM Lofi", "REYFM", "Streamed live, not included in the game", "Store and ambient radios", "reyfm.de" ),
-			new( "Radio station: Smooth Chill", "Global", "Streamed live, not included in the game", "Store and ambient radios", "smoothradio.com" ),
+			new( "Radio stations: SomaFM Groove Salad, Secret Agent and Lush", "SomaFM", "Streamed live, not included in the game", "The default radio stations", "somafm.com" ),
+			new( "Radio station: REYFM Lofi", "REYFM", "Streamed live, not included in the game", "The default radio stations", "reyfm.de" ),
+			new( "Radio station: Smooth Chill", "Global", "Streamed live, not included in the game", "The default radio stations", "smoothradio.com" ),
 			new( "Sirens, alarms, food, Hobo, medkit, meth lab and turf sounds", "bongo.game", "Our own (synthesised)", "Throughout the game", "" ),
 		] ),
 

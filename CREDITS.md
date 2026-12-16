@@ -11,7 +11,7 @@ claim. sbox.game packages are published for use in s&box games, but their pages 
 
 Inventory taken 2026-12-14 from the code (`Cloud.Load`, `Cloud.SoundEvent`, `CloudModels`, `CloudPropModel`), the
 vendored code under `game/Code/ThirdParty/`, `game/THIRD_PARTY_NOTICES`, `game/Assets/vehicles/saba95/CREDITS.md`,
-`game/Assets/bongo/sounds/SOURCES.md` and `ops/media/stations.json`.
+`game/Assets/bongo/sounds/SOURCES.md` and the default radio stations (`game/Code/Bongo/Media/MediaStations.cs`).
 
 ## Base game and libraries
 
@@ -66,9 +66,9 @@ vendored code under `game/Code/ThirdParty/`, `game/THIRD_PARTY_NOTICES`, `game/A
 | "Car Lock" (Freesound 396448) | hz37 | CC0 | `car_unlock_chirp.ogg`, `car_lock_chirp.ogg` | https://freesound.org/s/396448/ |
 | "Metal barrier: Opening #1" (2355), "Power window raised" (3511) | BigSoundBank | CC0 | `gate_slide.ogg`, `barrier_motor.ogg` | https://bigsoundbank.com |
 | Door lock and unlock (`hotel_room_door_locking.mp3`) | From the DarkRP for s&box repo; the recording's origin isn't stated | **licence unconfirmed** (the repo is MIT; docs/darkrp-port.md) | Locking and unlocking doors | https://github.com/sousou63/DarkRP |
-| Radio: SomaFM Groove Salad, Secret Agent, Lush | SomaFM | Streamed live from the station, not bundled | Store and ambient radios (`ops/media/stations.json`, host data) | https://somafm.com |
-| Radio: REYFM Lofi | REYFM | Streamed live, not bundled | Store and ambient radios | https://reyfm.de |
-| Radio: Smooth Chill | Global | Streamed live, not bundled | Store and ambient radios | https://www.smoothradio.com |
+| Radio: SomaFM Groove Salad, Secret Agent, Lush | SomaFM | Streamed live from the station, not bundled | The default radio stations (`MediaStations.cs`; a host can replace them) | https://somafm.com |
+| Radio: REYFM Lofi | REYFM | Streamed live, not bundled | The default radio stations | https://reyfm.de |
+| Radio: Smooth Chill | Global | Streamed live, not bundled | The default radio stations | https://www.smoothradio.com |
 | Sirens, store alarm, door knock, food, Hobo, cigarette, medkit, meth lab and turf drum sounds | bongo.game (synthesised by `tools/audio/`) | Our own | Throughout the game (`game/Assets/bongo/sounds/SOURCES.md`, `game/Assets/sounds/siren/`) | |
 
 ## Fonts
