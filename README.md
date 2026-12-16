@@ -21,6 +21,9 @@ sit there unanswered. Don't build something that needs me to show up.
 It's yours now. Fork it, rename it, strip it for parts, run your own server on it, build your own game out of it.
 The licence is MIT; see [Licence](#licence) for the few things in here that aren't mine to give away.
 
+This repository is the original, and I'm happy to look at pull requests. If you build something good on top of it,
+send it back; [CONTRIBUTING.md](CONTRIBUTING.md) says what makes one easy to merge.
+
 ## What's in it
 
 Players who wander in get the roleplay game. Staff get the full Sandbox toolset (physgun, spawn menu, every tool) on
