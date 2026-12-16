@@ -26,8 +26,9 @@ send it back; [CONTRIBUTING.md](CONTRIBUTING.md) says what makes one easy to mer
 
 ## What's in it
 
-Players who wander in get the roleplay game. Staff get the full Sandbox toolset (physgun, spawn menu, every tool) on
-the same server, and visitors can't spawn things or touch what isn't theirs.
+Players who wander in get the roleplay game with a DarkRP-style spawn menu: props, building blocks, lights and chairs,
+and the building tools, under per-player limits (how many, how big, how fast), and they can only touch what's theirs.
+Staff get the full Sandbox toolset (physgun, spawn menu, every tool) on the same server.
 
 - Roleplay: 15 jobs (Citizen, Civil Protection, Police Chief, Mayor, Medic, Cook, Gun Dealer, Thief, two gangs,
   Mob Boss, Meth Cook, Weed Grower, Hobo, Terrorist), job votes, money and a bank, ownable doors, shops and trading,
