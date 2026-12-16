@@ -1,0 +1,271 @@
+// bongo: Civic Tab scoreboard styles (docs/mockups/civic-v2.html, view 2). Poppins, see-through frosted
+// glass, same tokens as RpHud.razor.scss. Sizes are at 1080p; the screen panel scales them.
+// The mockup lays rows out with CSS grid (44px 1fr 240px 80px 36px, 14px gap); s&box UI is flexbox,
+// so each column here is a fixed-width cell and the name cell grows.
+// The root always exists and paints (DEVELOPING.md), so it stays transparent and lets clicks through.
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+$faint: rgba(236, 241, 248, 0.42);
+$line: rgba(255, 255, 255, 0.14);
+$warn: #ffb25e;
+$red: #ff4d5e;
+
+RpScoreboard {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 104px;
+    pointer-events: none;
+    font-family: Poppins;
+    color: $text;
+    z-index: 100;
+
+    // ---- the board ----
+    .board {
+        width: 1040px;
+        max-height: 820px;
+        flex-direction: column;
+        flex-shrink: 0;
+        border-radius: 14px;
+        background-color: rgba(14, 18, 26, 0.74);
+        backdrop-filter: blur(30px) saturate(1.4);
+        border: 1px solid $line;
+        box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.28);
+        overflow: hidden;
+        pointer-events: all;
+    }
+
+    // ---- header: server, map, players online ----
+    .head {
+        flex-shrink: 0;
+        flex-direction: row;
+        align-items: flex-end;
+        padding: 22px 32px 16px 32px;
+        border-bottom: 1px solid $line;
+
+        .title {
+            flex-direction: column;
+            flex-grow: 1;
+            flex-shrink: 1;
+            min-width: 0px;
+        }
+
+        .server {
+            font-size: 30px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .sub {
+            margin-top: 4px;
+            font-size: 15px;
+            color: $dim;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .online {
+            flex-shrink: 0;
+            flex-direction: column;
+            align-items: flex-end;
+            margin-left: 24px;
+            font-size: 14px;
+            color: $dim;
+
+            .count {
+                font-size: 22px;
+                font-weight: 600;
+                color: $text;
+                white-space: nowrap;
+            }
+        }
+    }
+
+    // ---- columns: shared by the caption row and every player row ----
+    .c-av {
+        width: 44px;
+        flex-shrink: 0;
+        align-items: center;
+    }
+
+    .c-name {
+        flex-grow: 1;
+        flex-shrink: 1;
+        min-width: 0px;
+        flex-direction: row;
+        align-items: center;
+    }
+
+    .c-job {
+        width: 240px;
+        flex-shrink: 0;
+    }
+
+    .c-ping {
+        width: 80px;
+        flex-shrink: 0;
+        justify-content: flex-end;
+        text-align: right;
+    }
+
+    .c-mute {
+        width: 36px;
+        flex-shrink: 0;
+        justify-content: flex-end;
+        align-items: center;
+    }
+
+    .cols {
+        flex-shrink: 0;
+        flex-direction: row;
+        align-items: center;
+        gap: 14px;
+        padding: 12px 32px 6px 32px;
+        font-size: 13px;
+        font-weight: 500;
+        color: $faint;
+    }
+
+    // ---- the scrolling list ----
+    .body {
+        flex-direction: column;
+        flex-grow: 1;
+        flex-shrink: 1;
+        min-height: 0px;
+        max-height: 675px;
+        padding-bottom: 18px;
+        overflow-y: scroll;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255, 255, 255, 0.22) rgba(0, 0, 0, 0);
+    }
+
+    .group {
+        flex-shrink: 0;
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 32px 4px 32px;
+
+        .cat {
+            font-size: 13px;
+            font-weight: 600;
+            color: $dim;
+        }
+
+        .n {
+            font-size: 12px;
+            color: $faint;
+        }
+    }
+
+    .row {
+        flex-shrink: 0;
+        flex-direction: row;
+        align-items: center;
+        gap: 14px;
+        height: 44px;
+        margin: 0px 16px;
+        padding: 0px 16px;
+        border-radius: 6px;
+
+        &:hover {
+            background-color: rgba(255, 255, 255, 0.05);
+        }
+
+        // your own row: a slightly lighter background and a bolder name, no accent bar
+        &.me {
+            background-color: rgba(255, 255, 255, 0.075);
+
+            .rp {
+                font-weight: 700;
+            }
+        }
+
+        // initials ringed in the job colour, like the dock (RpHud), at the mockup's 34 px
+        .avatar {
+            width: 34px;
+            height: 34px;
+            border-radius: 17px;
+            border: 2px solid white;
+            background-color: #2a303c;
+            justify-content: center;
+            align-items: center;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: $dim;
+        }
+
+        // RP name, then the Steam name smaller beside it; both cut with an ellipsis
+        .rp {
+            flex-shrink: 0;
+            max-width: 340px;
+            font-size: 16px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .steam {
+            flex-shrink: 1;
+            min-width: 0px;
+            margin-left: 10px;
+            font-size: 12.5px;
+            color: $faint;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .friend {
+            flex-shrink: 0;
+            margin-left: 6px;
+            font-size: 11px;
+            color: $faint;
+        }
+
+        .c-job {
+            font-size: 14.5px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .c-ping {
+            font-size: 14.5px;
+            color: $dim;
+            white-space: nowrap;
+
+            &.bad {
+                color: $warn;
+            }
+        }
+
+        .mute {
+            cursor: pointer;
+            color: $faint;
+
+            i {
+                font-size: 18px;
+            }
+
+            &:hover {
+                color: $text;
+            }
+
+            &.on {
+                color: $red;
+            }
+        }
+    }
+}

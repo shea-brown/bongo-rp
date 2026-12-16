@@ -1,0 +1,235 @@
+// bongo: the ATM panel (docs/banking.md). Same tokens as RpMenu.razor.scss and RpHud.razor.scss: Poppins,
+// see-through frosted glass, rounded corners. Sizes are at 1080p; the screen panel scales them. The root
+// stays transparent: a PanelComponent's root always paints.
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+$faint: rgba(236, 241, 248, 0.42);
+$line: rgba(255, 255, 255, 0.14);
+$cash: #6ff0b0;
+$hp: #ff6170;
+$ink: #11141a;
+$tile: rgba(255, 255, 255, 0.05);
+$tile-line: rgba(255, 255, 255, 0.08);
+
+AtmPanel {
+    position: absolute;
+    left: 0px;
+    top: 0px;
+    right: 0px;
+    bottom: 0px;
+    pointer-events: none;
+    font-family: Poppins;
+    color: $text;
+    justify-content: center;
+    align-items: center;
+
+    &.open {
+        pointer-events: all;
+    }
+
+    .atm {
+        width: 520px;
+        flex-direction: column;
+        gap: 14px;
+        padding: 18px 22px 16px 22px;
+        border-radius: 16px;
+        background-color: rgba(14, 18, 26, 0.8);
+        backdrop-filter: blur(30px);
+        border: 1px solid $line;
+        box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.28);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+        pointer-events: all;
+    }
+
+    .head {
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+
+        i {
+            font-size: 24px;
+            color: $cash;
+        }
+
+        .title {
+            font-size: 21px;
+            font-weight: 600;
+        }
+
+        .grow {
+            flex-grow: 1;
+        }
+
+        .close {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+
+            i {
+                font-size: 20px;
+                color: $dim;
+            }
+
+            &:hover {
+                background-color: rgba(255, 255, 255, 0.1);
+            }
+        }
+    }
+
+    .balances {
+        flex-direction: row;
+        gap: 10px;
+
+        .bal {
+            flex-grow: 1;
+            flex-basis: 0px;
+            flex-direction: column;
+            padding: 10px 14px;
+            border-radius: 12px;
+            background-color: $tile;
+            border: 1px solid $tile-line;
+
+            .cap {
+                font-size: 13px;
+                color: $dim;
+            }
+
+            .amt {
+                font-size: 27px;
+                font-weight: 600;
+                white-space: nowrap;
+
+                &.bank {
+                    color: $cash;
+                }
+            }
+        }
+    }
+
+    .modes {
+        flex-direction: row;
+        padding: 3px;
+        border-radius: 10px;
+        background-color: rgba(0, 0, 0, 0.25);
+        border: 1px solid $line;
+
+        .mode {
+            flex-grow: 1;
+            flex-basis: 0px;
+            justify-content: center;
+            padding: 7px 0px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            color: $dim;
+            cursor: pointer;
+
+            &:hover {
+                color: $text;
+            }
+
+            &.active {
+                background-color: white;
+                color: $ink;
+            }
+        }
+    }
+
+    .btn {
+        flex-shrink: 0;
+        justify-content: center;
+        align-items: center;
+        padding: 9px 16px;
+        border-radius: 8px;
+        background-color: white;
+        color: $ink;
+        font-size: 14px;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+
+        &:hover { background-color: #dfe4ec; }
+
+        &.ghost {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: $text;
+
+            &:hover { background-color: rgba(255, 255, 255, 0.18); }
+        }
+
+        &.off {
+            opacity: 0.4;
+        }
+    }
+
+    .quick {
+        flex-direction: row;
+        gap: 8px;
+
+        .btn {
+            flex-grow: 1;
+            flex-basis: 0px;
+            padding: 9px 0px;
+        }
+    }
+
+    .custom {
+        flex-direction: row;
+        gap: 8px;
+
+        .amount-entry {
+            flex-grow: 1;
+            flex-shrink: 1;
+            min-width: 0px;
+            padding: 9px 12px;
+            border-radius: 10px;
+            background-color: rgba(0, 0, 0, 0.25);
+            border: 1px solid $line;
+            font-size: 15px;
+            color: $text;
+            cursor: text;
+
+            .placeholder { color: $faint; }
+        }
+
+        .btn {
+            width: 120px;
+        }
+    }
+
+    .status {
+        font-size: 13.5px;
+        color: $hp;
+    }
+
+    .note {
+        font-size: 12.5px;
+        color: $faint;
+    }
+
+    .foot {
+        flex-direction: row;
+        align-items: center;
+        gap: 7px;
+        font-size: 12.5px;
+        color: $dim;
+
+        .key {
+            min-width: 22px;
+            height: 22px;
+            padding: 0px 6px;
+            border-radius: 6px;
+            background-color: rgba(255, 255, 255, 0.92);
+            color: #12151b;
+            font-size: 12px;
+            font-weight: 700;
+            justify-content: center;
+            align-items: center;
+            text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+        }
+    }
+}

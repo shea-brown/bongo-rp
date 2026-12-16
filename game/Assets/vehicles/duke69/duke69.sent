@@ -1,0 +1,12 @@
+{
+  "Prefab": {
+    "Path": "vehicles/duke69/duke69.prefab"
+  },
+  "Title": "Duke '69",
+  "Description": "A late-60s muscle car: a big V8, a bench seat and not much grip.",
+  "Category": "Vehicle",
+  "IncludeCode": false,
+  "Developer": false,
+  "__references": [],
+  "__version": 0
+}

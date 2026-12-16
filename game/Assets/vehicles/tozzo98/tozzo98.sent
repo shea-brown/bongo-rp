@@ -1,0 +1,12 @@
+{
+  "Prefab": {
+    "Path": "vehicles/tozzo98/tozzo98.prefab"
+  },
+  "Title": "Tozzo '98",
+  "Description": "An everyday late-90s hatch with a tuner rear bumper.",
+  "Category": "Vehicle",
+  "IncludeCode": false,
+  "Developer": false,
+  "__references": [],
+  "__version": 0
+}

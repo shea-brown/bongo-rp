@@ -1,0 +1,48 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: a short fade to black, used to hide the police elevator's teleport (2026-12-03: "the
+    teleport is noticeable"). Flash() fades in quickly, holds, and fades out. The root stays transparent
+    (a PanelComponent root always paints); only the inner .black is drawn, and only while fading.
+*@
+
+<root>
+    @if ( Opacity > 0.001f )
+    {
+        <div class="black" style="opacity: @Opacity.ToString( "0.###", System.Globalization.CultureInfo.InvariantCulture );"></div>
+    }
+</root>
+
+@code
+{
+    const float FadeIn = 0.18f;
+    const float FadeOut = 0.35f;
+
+    static float _start = -100f;
+    static float _hold;
+
+    /// <summary>Fade to black, stay black for <paramref name="blackSeconds"/>, then fade back.</summary>
+    public static void Flash( float blackSeconds )
+    {
+        _start = RealTime.Now;
+        _hold = MathF.Max( 0f, blackSeconds );
+    }
+
+    static float Opacity
+    {
+        get
+        {
+            var t = RealTime.Now - _start;
+            if ( t < 0f ) return 0f;
+            if ( t < FadeIn ) return t / FadeIn;
+            if ( t < FadeIn + _hold ) return 1f;
+            var after = t - FadeIn - _hold;
+            return after < FadeOut ? 1f - after / FadeOut : 0f;
+        }
+    }
+
+    protected override int BuildHash() => Opacity > 0.001f ? (int)(Opacity * 100) + 1 : 0;
+}

@@ -1,0 +1,171 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: the city HUD (docs/jobs-government.md, 6.3 and 6.4), created by CitySystem on every client on its
+    own ScreenPanel. Two pieces, both built from existing Civic pieces rather than a new design:
+    - top centre, LawHud's banner shape: LOCKDOWN (warning, then in force) or CURFEW (the night curfew
+      ordinance), the reason, whether you're indoors, and the time; it sits under LawHud's banner when that
+      one shows;
+    - top right, the job vote card's shape: the mayor's lottery, bought with [ (VoteYes) and dismissed with ]
+      (VoteNo). While a job vote is up the keys stay with the vote and the card moves below it.
+*@
+
+@if ( !ShouldShow )
+    return;
+
+<root>
+    @if ( ShowBanner )
+    {
+        <div class="banner @(LawHudShowing ? "lower" : "")">
+            <label class="t">@BannerTitle</label>
+            <div class="sep"></div>
+            <label class="r">@BannerReason</label>
+            @if ( ShowWhere )
+            {
+                <label class="where @(_outdoors ? "out" : "in")">@(_outdoors ? "You're outdoors" : "You're indoors")</label>
+            }
+            @if ( State.LockdownPhase != CityLockdownPhase.None )
+            {
+                <label class="time">@Clock( State.LockdownSecondsLeft )</label>
+                <div class="drain" style="width: @(LockdownFraction * 100f)%"></div>
+            }
+        </div>
+    }
+
+    @if ( ShowLottery )
+    {
+        <div class="lottery glass @(JobVoteShowing ? "lower" : "")">
+            <div class="drain" style="width: @(LotteryFraction * 100f)%"></div>
+            <div class="top">
+                <label class="title">City lottery</label>
+                <label class="time">@((int)MathF.Ceiling( State.LotterySecondsLeft )) s</label>
+            </div>
+            <label class="question"><b>Mayor @State.LotteryBy</b> is drawing a lottery: <b>@MoneyFormatter.Format( State.LotteryFee )</b> a ticket</label>
+            <label class="pot">Pot @MoneyFormatter.Format( State.LotteryPot ) · @State.LotteryTickets @(State.LotteryTickets == 1 ? "ticket" : "tickets")</label>
+            <div class="keys">
+                @if ( IsMayor )
+                {
+                    <label>Your lottery. The city keeps @CitySystem.LotteryCutPercent%.</label>
+                }
+                else if ( HasTicket )
+                {
+                    <label>You have a ticket. Good luck.</label>
+                }
+                else if ( JobVoteShowing )
+                {
+                    <label>/lottery join to buy a ticket</label>
+                }
+                else
+                {
+                    <div class="k"><label class="key">[</label><label>Buy a ticket</label></div>
+                    <div class="k"><label class="key">]</label><label>Not now</label></div>
+                }
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    const float WhereCheckSeconds = 0.5f;
+
+    CityState State => CityState.Current;
+    PlayerData Data => PlayerData.All.FirstOrDefault( x => x.IsValid() && x.IsMe );
+    JobVoteManager Vote => JobVoteManager.Current;
+
+    bool _outdoors;
+    RealTimeSince _sinceWhereCheck;
+
+    /// <summary>The lottery this client dismissed with ], by its end time.</summary>
+    float _dismissedLottery = -1f;
+
+    // Same rule as RpHud and LawHud: out of the way while the spawn menu is up, but not for the hold-C inspector.
+    bool ShouldShow => Data.IsValid() && State.IsValid() && (ShowBanner || ShowLottery)
+        && !(SpawnMenuHost.IsOpen && SpawnMenuHost.GetActiveMode() is not ContextMenuHost);
+
+    bool IsMayor => CitySystem.IsMayor( Data );
+    bool IsGovernment => CitySystem.IsGovernment( Data );
+
+    bool Curfew => State.LockdownPhase == CityLockdownPhase.None && CitySystem.IsStayIndoorsTime( State );
+
+    bool ShowBanner => State.IsValid() && (State.LockdownPhase != CityLockdownPhase.None || Curfew);
+
+    /// <summary>Government is exempt, so only everyone else is told where they stand.</summary>
+    bool ShowWhere => !IsGovernment && (State.LockdownPhase == CityLockdownPhase.Active || Curfew);
+
+    string BannerTitle => State.LockdownPhase switch
+    {
+        CityLockdownPhase.Warning => "LOCKDOWN SOON",
+        CityLockdownPhase.Active => "LOCKDOWN",
+        _ => "CURFEW",
+    };
+
+    string BannerReason => State.LockdownPhase switch
+    {
+        CityLockdownPhase.Warning => $"{State.LockdownReason}. Get indoors",
+        CityLockdownPhase.Active => State.LockdownReason,
+        _ => $"Stay indoors until {CitySystem.CurfewEndHour:00}:00",
+    };
+
+    float LockdownFraction
+    {
+        get
+        {
+            var total = State.LockdownPhase == CityLockdownPhase.Warning ? CitySystem.LockdownWarningSeconds : CitySystem.LockdownActiveSeconds;
+            return Math.Clamp( State.LockdownSecondsLeft / total, 0f, 1f );
+        }
+    }
+
+    /// <summary>LawHud shows its banner or chip at the same spot; this one moves under it.</summary>
+    bool LawHudShowing => Data.IsJailed || Data.IsWanted
+        || (LawSystem.IsPolice( Data ) && PlayerData.All.Any( x => x.IsValid() && x.IsWanted ));
+
+    bool ShowLottery => State.IsValid() && State.LotteryActive && State.LotterySecondsLeft > 0f && _dismissedLottery != State.LotteryEnds;
+
+    bool HasTicket => State.HasLotteryTicket( Connection.Local );
+
+    bool JobVoteShowing => Vote.IsValid() && Vote.IsVoteActive;
+
+    bool CanBuy => ShowLottery && !IsMayor && !HasTicket && !JobVoteShowing;
+
+    float LotteryFraction => Math.Clamp( State.LotterySecondsLeft / CitySystem.LotteryDurationSeconds, 0f, 1f );
+
+    static string Clock( float seconds )
+    {
+        var whole = Math.Max( 0, (int)MathF.Ceiling( seconds ) );
+        return $"{whole / 60}:{whole % 60:00}";
+    }
+
+    protected override void OnUpdate()
+    {
+        if ( !State.IsValid() || !Data.IsValid() )
+            return;
+
+        if ( ShowBanner && _sinceWhereCheck > WhereCheckSeconds )
+        {
+            _sinceWhereCheck = 0;
+            _outdoors = CitySystem.IsOutdoors( Player.FindLocalPlayer() );
+        }
+
+        // the lottery card's keys; RpHud has them while a job vote is up
+        if ( !ShowLottery || IsMayor || HasTicket || JobVoteShowing || InputFocus.Current is TextEntry )
+            return;
+
+        if ( Input.Pressed( "VoteYes" ) && CanBuy )
+            State.RequestJoinLottery();
+        else if ( Input.Pressed( "VoteNo" ) )
+            _dismissedLottery = State.LotteryEnds;
+    }
+
+    protected override int BuildHash()
+    {
+        if ( !ShouldShow ) return 0;
+
+        var banner = ShowBanner ? HashCode.Combine( State.LockdownPhase, State.LockdownReason, (int)MathF.Ceiling( State.LockdownSecondsLeft ), _outdoors, ShowWhere, LawHudShowing ) : 0;
+        var lottery = ShowLottery ? HashCode.Combine( State.LotteryFee, State.LotteryTickets, (int)MathF.Ceiling( State.LotterySecondsLeft ), HasTicket, JobVoteShowing, IsMayor, State.LotteryBy ) : 0;
+        return HashCode.Combine( banner, lottery );
+    }
+}

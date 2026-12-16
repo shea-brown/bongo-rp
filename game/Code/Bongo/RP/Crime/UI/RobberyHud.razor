@@ -1,0 +1,70 @@
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Bongo.RP.UI
+@inherits PanelComponent
+
+@*
+    bongo: the robber's own robbery strip (docs/jobs-crime-and-trade.md, "Built: robbery rework"). Only while you're
+    robbing something: where, how full the bag is, what the clerk is doing and whether the alarm is ringing. A hold-up
+    at gunpoint is done from across the counter, out of reach of the use prompt, so this is where its progress shows.
+    Below the use prompt (RpUseHint, top 588). The root stays transparent (a PanelComponent's root always paints).
+*@
+
+<root>
+    @if ( Mine is { } robbery )
+    {
+        <div class="rob glass @(robbery.Stalled ? "stalled" : robbery.Hurried ? "hurried" : "")">
+            <div class="head">
+                <i>payments</i>
+                <label class="what">@Title( robbery )</label>
+                <label class="left">@((int)MathF.Ceiling( robbery.SecondsLeft )) s</label>
+            </div>
+            <div class="bar"><div class="fill" style="width: @Css( robbery.Progress * 100f )%"></div></div>
+            <label class="status">@Status( robbery )</label>
+            <div class="alarm @(robbery.Alarm ? "on" : "")">
+                <i>@(robbery.Alarm ? "notifications_active" : "notifications_off")</i>
+                <label>@(robbery.Alarm ? "Alarm ringing: police are on the way" : "Alarm silent, for now")</label>
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    Player LocalPlayer => Player.FindLocalPlayer();
+
+    bool Hidden => !LocalPlayer.IsValid() || ((GamePreferences.HiddenHud | LocalPlayer.HiddenHud) & HudElement.Vitals) != 0;
+
+    /// <summary>The robbery the local player is doing right now, or null.</summary>
+    CrimeState.Robbery Mine
+    {
+        get
+        {
+            if ( Hidden || CrimeState.Current is not { } state || state.Robberies.Count == 0 ) return null;
+            var me = Connection.Local?.Id;
+            return me is null ? null : state.AllRobberies().FirstOrDefault( x => x.Robber == me );
+        }
+    }
+
+    static string Css( float value ) => value.ToString( "0.##", System.Globalization.CultureInfo.InvariantCulture );
+
+    static string Title( CrimeState.Robbery robbery )
+    {
+        var place = CrimeSystem.Current?.FindRegister( robbery.Key )?.Place ?? "the store";
+        return robbery.Gunpoint ? $"Hold-up at {place}" : $"Robbing the register at {place}";
+    }
+
+    static string Status( CrimeState.Robbery robbery )
+    {
+        if ( !robbery.Gunpoint ) return "Keep holding use on the register";
+        if ( robbery.Hurried ) return "He's hurrying!";
+        if ( robbery.Stalled ) return "Get your gun back on the clerk, or he'll hit the alarm and stop";
+        return "The clerk is filling the bag. Keep your gun on him; shoot near him to hurry him";
+    }
+
+    protected override int BuildHash()
+    {
+        var robbery = Mine;
+        return robbery is null ? 0 : HashCode.Combine( robbery.Key, robbery.Progress, (int)MathF.Ceiling( robbery.SecondsLeft ), robbery.Flags );
+    }
+}

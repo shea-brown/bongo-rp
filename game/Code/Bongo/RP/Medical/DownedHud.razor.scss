@@ -1,0 +1,187 @@
+// bongo: downed HUD styles. Civic glass, tokens from RpHud/LawHud/RpUseHint (docs/ui-design.md). The root stays
+// transparent (a PanelComponent's root always paints); the tint and the panels are inner elements. The tint pulses
+// with the heartbeat (DownedHeartbeat, 2026-12-10: his request overrides docs/ui-ai-tells.md's "no pulsing");
+// the banner itself stays still, and the bleed-out line drains once.
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+
+DownedHud {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    font-family: Poppins;
+    color: $text;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+
+    .glass {
+        background-color: rgba(16, 20, 28, 0.54);
+        backdrop-filter: blur(22px);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.28);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+    }
+
+    // the screen darkens while down; its opacity beats with the heart (set from DownedHud.OnUpdate). The vignette,
+    // grey and blur are post-processing (DownedHeartbeat), under the HUD.
+    .tint {
+        position: absolute;
+        left: 0;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        background-color: rgba(30, 4, 8, 0.32);
+    }
+
+    .down {
+        margin-bottom: 150px;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        padding: 12px 22px 14px 22px;
+        border-radius: 12px;
+        overflow: hidden;
+        min-width: 340px;
+        background-color: rgba(110, 12, 24, 0.62);
+        border: 1px solid rgba(255, 110, 120, 0.5);
+
+        .row {
+            flex-direction: row;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .t {
+            font-size: 19px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .sep {
+            width: 1px;
+            height: 22px;
+            background-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .r {
+            font-size: 15px;
+            color: rgba(255, 230, 232, 0.9);
+        }
+
+        .time {
+            font-size: 20px;
+            font-weight: 700;
+            padding-left: 6px;
+        }
+
+        .status {
+            font-size: 13.5px;
+            color: $dim;
+        }
+
+        .wait {
+            font-size: 14px;
+            color: rgba(255, 230, 232, 0.9);
+        }
+
+        .giveup {
+            flex-direction: row;
+            align-items: center;
+            gap: 10px;
+            padding: 4px 12px 4px 5px;
+            border-radius: 9px;
+            overflow: hidden;
+            background-color: rgba(0, 0, 0, 0.22);
+
+            .hint {
+                font-size: 14px;
+                font-weight: 600;
+            }
+        }
+
+        // the give-up hold's progress (2026-12-09): the width of the banner's text block, in its accent
+        // colour, filling over the 2 s hold. The width comes from DownedClient every frame, so no transition.
+        .giveupbar {
+            position: relative;
+            align-self: stretch;
+            height: 4px;
+            margin-top: 2px;
+            border-radius: 2px;
+            overflow: hidden;
+            background-color: rgba(255, 255, 255, 0.14);
+
+            // absolute, like .drain: as a flowing child its % width fed back into the banner's own width,
+            // so holding Space grew the whole banner both ways (2026-12-09)
+            .fill {
+                position: absolute;
+                left: 0px;
+                top: 0px;
+                bottom: 0px;
+                border-radius: 2px;
+                background-color: #ff8c96;
+            }
+        }
+
+        .drain {
+            position: absolute;
+            left: 0px;
+            bottom: 0px;
+            height: 3px;
+            background-color: #ff8c96;
+        }
+    }
+
+    .key {
+        min-width: 30px;
+        height: 30px;
+        padding: 0px 8px;
+        border-radius: 7px;
+        background-color: rgba(255, 255, 255, 0.92);
+        color: #12151b;
+        font-size: 14px;
+        font-weight: 700;
+        justify-content: center;
+        align-items: center;
+        text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+    }
+
+    // the helper's prompt, where RpUseHint draws its own
+    .use {
+        position: absolute;
+        top: 588px;
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 16px 8px 9px;
+        border-radius: 12px;
+        overflow: hidden;
+
+        .text {
+            flex-direction: column;
+            padding-left: 4px;
+        }
+
+        .title {
+            font-size: 17px;
+            font-weight: 600;
+        }
+
+        .description {
+            font-size: 13.5px;
+            color: $dim;
+        }
+
+        .fill {
+            position: absolute;
+            left: 0px;
+            bottom: 0px;
+            height: 3px;
+            background-color: rgba(99, 230, 190, 0.95);
+        }
+    }
+}

@@ -1,0 +1,345 @@
+// bongo: the in-game browser (docs/media-radios-tvs.md, "Built: in-game browser"). The TV and radio panels' tokens
+// (TvPanel.razor.scss): Poppins, see-through frosted glass around the page, rounded corners. Sizes are at 1080p; the
+// screen panel scales them. The page is 1024 x 576 (16:9) at 1080p: big enough for a video, not so big that the CPU-painted
+// surface stutters (Facepunch on huge web panels, sbox-public #7159). The root stays transparent.
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+$faint: rgba(236, 241, 248, 0.42);
+$line: rgba(255, 255, 255, 0.14);
+$cash: #6ff0b0;
+$hp: #ff6170;
+$ink: #11141a;
+$tile: rgba(255, 255, 255, 0.05);
+$tile-line: rgba(255, 255, 255, 0.08);
+
+MediaBrowser {
+    position: absolute;
+    left: 0px;
+    top: 0px;
+    right: 0px;
+    bottom: 0px;
+    pointer-events: none;
+    font-family: Poppins;
+    color: $text;
+    justify-content: center;
+    align-items: center;
+
+    &.open {
+        pointer-events: all;
+    }
+
+    // catches right clicks around the window; clear, so the world shows
+    .shade {
+        position: absolute;
+        left: 0px;
+        top: 0px;
+        right: 0px;
+        bottom: 0px;
+        pointer-events: all;
+    }
+
+    .browser {
+        width: 1068px;
+        flex-direction: column;
+        gap: 10px;
+        padding: 16px 22px 14px 22px;
+        border-radius: 16px;
+        background-color: rgba(14, 18, 26, 0.84);
+        backdrop-filter: blur(30px);
+        border: 1px solid $line;
+        box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.28);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+        pointer-events: all;
+    }
+
+    .grow {
+        flex-grow: 1;
+    }
+
+    .head {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        flex-shrink: 0;
+
+        > i {
+            font-size: 26px;
+            color: $cash;
+        }
+
+        .titles {
+            flex-direction: column;
+
+            .title {
+                font-size: 21px;
+                font-weight: 600;
+            }
+
+            .sub {
+                font-size: 13px;
+                color: $dim;
+            }
+        }
+
+        .close {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+
+            i {
+                font-size: 20px;
+                color: $dim;
+            }
+
+            &:hover {
+                background-color: rgba(255, 255, 255, 0.1);
+            }
+        }
+    }
+
+    .bar {
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+
+        .nav {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            flex-shrink: 0;
+
+            i {
+                font-size: 22px;
+                color: $text;
+            }
+
+            &:hover {
+                background-color: rgba(255, 255, 255, 0.1);
+            }
+
+            &.off {
+                cursor: default;
+
+                i {
+                    color: rgba(236, 241, 248, 0.25);
+                }
+
+                &:hover {
+                    background-color: rgba(0, 0, 0, 0);
+                }
+            }
+        }
+
+        .address {
+            flex-grow: 1;
+            flex-shrink: 1;
+            min-width: 0px;
+            height: 36px;
+            margin-left: 4px;
+            padding: 0px 12px;
+            border-radius: 8px;
+            background-color: rgba(255, 255, 255, 0.08);
+            border: 1px solid $tile-line;
+            font-size: 14px;
+            color: $text;
+            align-items: center;
+            white-space: nowrap;
+        }
+    }
+
+    .quick {
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+        min-height: 26px;
+
+        .error {
+            font-size: 12.5px;
+            color: $hp;
+            flex-shrink: 1;
+            min-width: 0px;
+        }
+    }
+
+    // the page: a dark well the WebPanel's texture covers once the first frame arrives. position: relative makes it
+    // the WebPanel's containing block: s&box's layout follows CSS, so an absolute child of a static parent is placed
+    // against the nearest positioned ancestor (here the screen-sized root), which put the page at the screen's top left
+    // and the overflow clip showed only the corner that overlapped (2026-12-10, docs/media-radios-tvs.md).
+    .page {
+        position: relative;
+        width: 1024px;
+        height: 576px;
+        flex-shrink: 0;
+        border-radius: 10px;
+        overflow: hidden;
+        background-color: #0b0e14;
+        border: 1px solid $tile-line;
+        justify-content: center;
+        align-items: center;
+
+        .loading {
+            font-size: 14px;
+            color: $faint;
+        }
+
+        // fills the well inside its border; the WebPanel sizes its surface to this box in screen pixels
+        .view {
+            position: absolute;
+            left: 0px;
+            top: 0px;
+            right: 0px;
+            bottom: 0px;
+        }
+    }
+
+    .play-row {
+        flex-direction: row;
+        align-items: center;
+        gap: 14px;
+        flex-shrink: 0;
+
+        .what {
+            flex-direction: column;
+            flex-grow: 1;
+            flex-shrink: 1;
+            min-width: 0px;
+
+            .name {
+                font-size: 15px;
+                font-weight: 600;
+                white-space: nowrap;
+                text-overflow: ellipsis;
+                overflow: hidden;
+            }
+
+            .why {
+                font-size: 12.5px;
+                color: $faint;
+
+                &.ok {
+                    color: $dim;
+                }
+            }
+        }
+    }
+
+    .btn {
+        flex-direction: row;
+        flex-shrink: 0;
+        justify-content: center;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 16px;
+        border-radius: 8px;
+        background-color: white;
+        color: $ink;
+        font-size: 14px;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+        text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+
+        i {
+            font-size: 18px;
+        }
+
+        &:hover { background-color: #dfe4ec; }
+
+        &.ghost {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: $text;
+
+            &:hover { background-color: rgba(255, 255, 255, 0.18); }
+        }
+
+        &.small {
+            padding: 5px 10px;
+            font-size: 12.5px;
+
+            i {
+                font-size: 16px;
+            }
+        }
+
+        &.play {
+            padding: 10px 20px;
+            font-size: 15px;
+
+            // bongo: a slow pulse once the link can play, to catch the eye (2026-12-13)
+            &.ready {
+                animation-name: play-ready-pulse;
+                animation-duration: 1.6s;
+                animation-timing-function: ease-in-out;
+                animation-iteration-count: infinite;
+                animation-direction: alternate;
+            }
+        }
+
+        &.off {
+            background-color: rgba(255, 255, 255, 0.08);
+            color: rgba(236, 241, 248, 0.35);
+            cursor: default;
+
+            &:hover { background-color: rgba(255, 255, 255, 0.08); }
+        }
+    }
+
+    .foot {
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+        font-size: 12.5px;
+        color: $dim;
+        flex-shrink: 0;
+
+        .note {
+            font-size: 12px;
+            color: $faint;
+            flex-grow: 1;
+            flex-shrink: 1;
+            min-width: 0px;
+        }
+
+        .key {
+            min-width: 22px;
+            height: 22px;
+            padding: 0px 6px;
+            border-radius: 6px;
+            background-color: rgba(255, 255, 255, 0.92);
+            color: #12151b;
+            font-size: 12px;
+            font-weight: 700;
+            justify-content: center;
+            align-items: center;
+            text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+
+        .to-close {
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+    }
+}
+
+@keyframes play-ready-pulse {
+    from {
+        box-shadow: 0px 0px 0px rgba(255, 255, 255, 0);
+        transform: scale( 1 );
+    }
+
+    to {
+        box-shadow: 0px 0px 22px rgba(255, 255, 255, 0.55);
+        transform: scale( 1.05 );
+    }
+}

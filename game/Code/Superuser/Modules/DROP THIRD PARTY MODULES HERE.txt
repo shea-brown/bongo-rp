@@ -1,0 +1,9 @@
+Drop third-party Superuser modules here, one folder per module, for example:
+
+    Code/Superuser/Modules/greeter/GreeterModule.cs
+
+A module marked [AdminModule] loads by itself when the Superuser Bootstrap starts:
+there is nothing to register. Restart Play after adding one. Its commands appear in
+the admin menu under Server > Commands, and its guides under Superuser > Documentation.
+
+Guide: https://github.com/zeljkovranjes/sbox-superuser/blob/master/docs/reference/modules.md

@@ -1,0 +1,298 @@
+// bongo: a merchant shelf's panel (docs/crime-launch-plan.md, "Built: E"), copied from ShopPanel.razor.scss. Same tokens as AtmPanel.razor.scss: Poppins, see-through
+// frosted glass, rounded corners. Sizes are at 1080p; the screen panel scales them. The root stays transparent:
+// a PanelComponent's root always paints.
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+$faint: rgba(236, 241, 248, 0.42);
+$line: rgba(255, 255, 255, 0.14);
+$cash: #6ff0b0;
+$ink: #11141a;
+$tile: rgba(255, 255, 255, 0.05);
+$tile-line: rgba(255, 255, 255, 0.08);
+
+ShelfPanel {
+    position: absolute;
+    left: 0px;
+    top: 0px;
+    right: 0px;
+    bottom: 0px;
+    pointer-events: none;
+    font-family: Poppins;
+    color: $text;
+    justify-content: center;
+    align-items: center;
+
+    &.open {
+        pointer-events: all;
+    }
+
+    .shelf {
+        width: 700px;
+        max-height: 900px;
+        flex-direction: column;
+        gap: 12px;
+        padding: 18px 22px 16px 22px;
+        border-radius: 16px;
+        background-color: rgba(14, 18, 26, 0.8);
+        backdrop-filter: blur(30px);
+        border: 1px solid $line;
+        box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.28);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+        pointer-events: all;
+    }
+
+    .grow {
+        flex-grow: 1;
+    }
+
+    .head {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        flex-shrink: 0;
+
+        > i {
+            font-size: 26px;
+            color: $cash;
+        }
+
+        .titles {
+            flex-direction: column;
+
+            .title {
+                font-size: 21px;
+                font-weight: 600;
+            }
+
+            .sub {
+                font-size: 13px;
+                color: $dim;
+            }
+        }
+
+        .cash {
+            flex-direction: column;
+            align-items: flex-end;
+
+            .cap {
+                font-size: 12px;
+                color: $dim;
+            }
+
+            .amt {
+                font-size: 20px;
+                font-weight: 600;
+            }
+        }
+
+        .close {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+
+            i {
+                font-size: 20px;
+                color: $dim;
+            }
+
+            &:hover {
+                background-color: rgba(255, 255, 255, 0.1);
+            }
+        }
+    }
+
+    // the list scrolls; its rows keep their height (they shrank to fit and crushed together, 2026-12-14:
+    // "it's like really squished")
+    .lines {
+        flex-direction: column;
+        gap: 5px;
+        overflow-y: scroll;
+        flex-shrink: 1;
+        min-height: 0px;
+
+        > * {
+            flex-shrink: 0;
+        }
+    }
+
+    .section {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: $dim;
+        margin-top: 4px;
+    }
+
+    .none {
+        font-size: 13.5px;
+        color: $faint;
+        padding: 6px 2px;
+    }
+
+    .line {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        padding: 6px 10px;
+        border-radius: 12px;
+        background-color: $tile;
+        border: 1px solid $tile-line;
+
+        &.locked {
+            opacity: 0.55;
+        }
+
+        .thumb {
+            width: 44px;
+            height: 44px;
+            flex-shrink: 0;
+            border-radius: 8px;
+            background-color: rgba(255, 255, 255, 0.04);
+            background-size: contain;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+
+        .text {
+            flex-direction: column;
+            flex-grow: 1;
+            flex-shrink: 1;
+            min-width: 0px;
+
+            .name {
+                font-size: 15.5px;
+                font-weight: 600;
+            }
+
+            .desc {
+                font-size: 12.5px;
+                color: $dim;
+            }
+        }
+
+        .price {
+            font-size: 16px;
+            font-weight: 600;
+            color: $cash;
+            white-space: nowrap;
+        }
+    }
+
+    .btn {
+        flex-shrink: 0;
+        justify-content: center;
+        align-items: center;
+        padding: 8px 16px;
+        border-radius: 8px;
+        background-color: white;
+        color: $ink;
+        font-size: 14px;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+        text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+
+        &:hover { background-color: #dfe4ec; }
+
+        &.ghost {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: $text;
+
+            &:hover { background-color: rgba(255, 255, 255, 0.18); }
+        }
+
+        &.off {
+            opacity: 0.4;
+        }
+    }
+
+    // the note on its own lines, the Esc hint under it (in a row the wrapped note ran under the chip)
+    .foot {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+        font-size: 12.5px;
+        color: $dim;
+
+        .key {
+            min-width: 22px;
+            height: 22px;
+            padding: 0px 6px;
+            border-radius: 6px;
+            background-color: rgba(255, 255, 255, 0.92);
+            color: #12151b;
+            font-size: 12px;
+            font-weight: 700;
+            justify-content: center;
+            align-items: center;
+            text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+
+        // the note wraps in the spare width; the keys and "to close" keep their size (2026-12-10: the Esc key
+        // and the pockets key were squeezed when the note wrapped)
+        .note {
+            width: 100%;
+            margin-bottom: 2px;
+        }
+
+        .to-close {
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+
+    }
+
+    .line {
+        cursor: pointer;
+
+        &.selected {
+            border: 1px solid rgba(111, 240, 176, 0.6);
+            background-color: rgba(111, 240, 176, 0.08);
+        }
+
+        &.empty .name {
+            color: $faint;
+        }
+
+        .low {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #ffa833;
+        }
+    }
+
+    .price-row {
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        margin-top: 4px;
+
+        .cap {
+            font-size: 13px;
+            color: $dim;
+            white-space: nowrap;
+        }
+
+        .price-entry {
+            flex-grow: 1;
+            flex-shrink: 1;
+            min-width: 0px;
+            padding: 8px 12px;
+            border-radius: 10px;
+            background-color: rgba(0, 0, 0, 0.25);
+            border: 1px solid $line;
+            font-size: 15px;
+            color: $text;
+            cursor: text;
+
+            .placeholder { color: $faint; }
+        }
+    }
+}

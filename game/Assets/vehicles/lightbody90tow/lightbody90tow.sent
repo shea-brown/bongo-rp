@@ -1,0 +1,12 @@
+{
+  "Prefab": {
+    "Path": "vehicles/lightbody90tow/lightbody90tow.prefab"
+  },
+  "Title": "Lightbody '90 MD Tow Truck",
+  "Description": "A '90 tow truck with a boom and wheel lift.",
+  "Category": "Vehicle",
+  "IncludeCode": false,
+  "Developer": false,
+  "__references": [],
+  "__version": 0
+}

@@ -1,0 +1,133 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: brown smears over your screen when a hobo's poop hits you (2026-12-13: "maybe it like stains like
+    your UI for a second"). Flash() throws a handful of splats at random places; they slide down a little and fade
+    out over the last 40%. The root stays transparent (a PanelComponent root always paints, DEVELOPING.md); only the
+    inner layer is drawn, and only while a smear is on. Created by HoboFx in its own screen panel.
+    Spit (the cigarette's loogie, 2026-12-14) uses it too: one to three small pale wet splats and a faint tint, briefly.
+*@
+
+<root>
+    @if ( Strength > 0.001f )
+    {
+        <div class="smear" style="opacity: @F( Strength );">
+            <div class="tint @( _spit ? "spit" : "" )"></div>
+            @foreach ( var blob in _blobs )
+            {
+                <Image class="blob" Texture="@( _spit ? SpitTextures[blob.Texture] : Textures[blob.Texture] )" style="@BlobStyle( blob )"></Image>
+            }
+        </div>
+    }
+</root>
+
+@code
+{
+    sealed class Blob
+    {
+        public int Texture;
+        public float Left, Top, Size, Angle, Slide;
+    }
+
+    static readonly List<Blob> _blobs = new();
+    static float _start = -100f;
+    static float _duration;
+    static bool _spit;
+
+    static Texture[] _textures;
+    static Texture[] _spitTextures;
+
+    /// <summary>The spit's smear: how many splats (at least, and up to one more each), and their size range in % of the screen's height.</summary>
+    const int SpitBlobsMin = 1, SpitBlobsExtra = 2;
+    const float SpitBlobMin = 12f, SpitBlobRange = 14f;
+
+    /// <summary>Pale wet splats with a run or two, made once.</summary>
+    static Texture[] SpitTextures => _spitTextures ??=
+    [
+        PoopTextures.Splat( 128, 404, flecks: 10, drips: 1, PoopTextures.SpitPalette ),
+        PoopTextures.Splat( 128, 505, flecks: 6, drips: 2, PoopTextures.SpitPalette ),
+        PoopTextures.Splat( 128, 606, flecks: 12, drips: 1, PoopTextures.SpitPalette ),
+    ];
+
+    /// <summary>A few splat shapes with runs hanging off them, made once.</summary>
+    static Texture[] Textures => _textures ??=
+    [
+        PoopTextures.Splat( 256, 101, flecks: 18, drips: 3 ),
+        PoopTextures.Splat( 256, 202, flecks: 12, drips: 4 ),
+        PoopTextures.Splat( 256, 303, flecks: 22, drips: 2 ),
+    ];
+
+    /// <summary>Smear the local player's screen for <paramref name="seconds"/>; <paramref name="spit"/>: a few small pale splats instead.</summary>
+    public static void Flash( float seconds, bool spit = false )
+    {
+        _start = RealTime.Now;
+        _duration = MathF.Max( 0.2f, seconds );
+        _spit = spit;
+
+        _blobs.Clear();
+        var random = new Random();
+
+        if ( spit )
+        {
+            var drops = SpitBlobsMin + random.Next( SpitBlobsExtra + 1 );
+            for ( var i = 0; i < drops; i++ )
+            {
+                _blobs.Add( new Blob
+                {
+                    Texture = random.Next( 3 ),
+                    Left = 15f + random.Float() * 60f,
+                    Top = 10f + random.Float() * 55f,
+                    Size = SpitBlobMin + random.Float() * SpitBlobRange,
+                    Angle = random.Float() * 360f,
+                    Slide = 3f + random.Float() * 6f,
+                } );
+            }
+            return;
+        }
+
+        // one big splat near the middle, the rest scattered
+        _blobs.Add( new Blob { Texture = random.Next( 3 ), Left = 32f + random.Float() * 16f, Top = 22f + random.Float() * 16f, Size = 70f + random.Float() * 20f, Angle = random.Float() * 360f, Slide = 4f + random.Float() * 4f } );
+        var count = 5 + random.Next( 4 );
+        for ( var i = 0; i < count; i++ )
+        {
+            _blobs.Add( new Blob
+            {
+                Texture = random.Next( 3 ),
+                Left = random.Float() * 92f - 6f,
+                Top = random.Float() * 80f - 8f,
+                Size = 22f + random.Float() * 38f,
+                Angle = random.Float() * 360f,
+                Slide = 2f + random.Float() * 8f,
+            } );
+        }
+    }
+
+    static float Elapsed => RealTime.Now - _start;
+
+    /// <summary>1 while fresh, fading to 0 over the last 40% of the time.</summary>
+    static float Strength
+    {
+        get
+        {
+            var t = Elapsed;
+            if ( t < 0f || t > _duration ) return 0f;
+            var fadeFrom = _duration * 0.6f;
+            return t < fadeFrom ? 1f : 1f - (t - fadeFrom) / (_duration - fadeFrom);
+        }
+    }
+
+    static string F( float v ) => v.ToString( "0.###", System.Globalization.CultureInfo.InvariantCulture );
+
+    /// <summary>Left/top in % of the screen, size in % of its height, sliding down as it runs.</summary>
+    static string BlobStyle( Blob blob )
+    {
+        var progress = Math.Clamp( Elapsed / MathF.Max( 0.01f, _duration ), 0f, 1f );
+        var top = blob.Top + blob.Slide * progress;
+        return $"left: {F( blob.Left )}%; top: {F( top )}%; width: {F( blob.Size )}vh; height: {F( blob.Size )}vh; transform: rotate( {F( blob.Angle )}deg );";
+    }
+
+    protected override int BuildHash() => Strength > 0.001f ? HashCode.Combine( (int)(Elapsed * 30f), _blobs.Count ) : 0;
+}

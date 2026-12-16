@@ -1,0 +1,136 @@
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Bongo.UI
+@inherits PanelComponent
+
+@*
+    bongo: draws WorldMarkers on this client's screen. A pin (icon in a ring of the marker's colour), the
+    title and the distance in metres, and an optional detail line. A marker behind you or off screen
+    sits on the screen edge with an arrow pointing the way. Fades in once, then holds still: nothing
+    pulses (docs/ui-ai-tells.md). Created by WorldMarkers on every client, on its own ScreenPanel.
+*@
+
+<root>
+    @foreach ( var item in _layout )
+    {
+        <div @key=@item.Marker.Key class="marker @(item.Marker.Dim ? "dim" : "") @(item.OnEdge ? "edge" : "")" style="left: @(item.X)px; top: @(item.Y)px;">
+            <div class="pin" style="border-color: @item.Marker.Color.Hex;">
+                @if ( item.OnEdge )
+                {
+                    <i class="arrow" style="transform: rotate(@(item.ArrowDegrees)deg); color: @item.Marker.Color.Hex;">navigation</i>
+                }
+                else
+                {
+                    <i style="color: @item.Marker.Color.Hex;">@item.Marker.Icon</i>
+                }
+            </div>
+            <div class="text">
+                <div class="row">
+                    <label class="t">@item.Marker.Title</label>
+                    @if ( item.Marker.ShowDistance )
+                    {
+                        <label class="m">@item.Metres m</label>
+                    }
+                </div>
+                @if ( !string.IsNullOrWhiteSpace( item.Marker.Detail ) && !item.OnEdge )
+                {
+                    <label class="d">@item.Marker.Detail</label>
+                }
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    /// <summary>Distance from the screen edge, in screen pixels, for markers pinned to it.</summary>
+    const float EdgeMargin = 56f;
+
+    const float UnitsToMetres = 0.0254f;
+
+    sealed class Item
+    {
+        public WorldMarker Marker;
+        public int X;
+        public int Y;
+        public int Metres;
+        public bool OnEdge;
+        public int ArrowDegrees;
+    }
+
+    readonly List<Item> _layout = new();
+
+    protected override void OnUpdate()
+    {
+        base.OnUpdate();
+        UpdateLayout();
+    }
+
+    void UpdateLayout()
+    {
+        _layout.Clear();
+
+        var markers = WorldMarkers.Current;
+        var camera = Scene.Camera;
+        if ( markers is null || markers.All.Count == 0 || !camera.IsValid() || Panel is null )
+            return;
+
+        var size = camera.ScreenRect.Size;
+        if ( size.x <= 1f || size.y <= 1f )
+            return;
+
+        var scale = Panel.ScaleFromScreen;
+        var center = size * 0.5f;
+        var player = Player.FindLocalPlayer();
+        var from = player.IsValid() ? player.WorldPosition : camera.WorldPosition;
+
+        foreach ( var marker in markers.All )
+        {
+            var item = new Item
+            {
+                Marker = marker,
+                Metres = (int)MathF.Round( from.Distance( marker.Position ) * UnitsToMetres ),
+            };
+
+            // camera space: x forward, y left, z up
+            var local = camera.WorldTransform.PointToLocal( marker.Position );
+            var pixels = camera.PointToScreenPixels( marker.Position, out var behind );
+            var inside = !behind && local.x > 0f
+                && pixels.x >= EdgeMargin && pixels.x <= size.x - EdgeMargin
+                && pixels.y >= EdgeMargin && pixels.y <= size.y - EdgeMargin;
+
+            if ( !inside )
+            {
+                // which way to turn: the marker's direction across the view, pushed out to the edge
+                var direction = new Vector2( -local.y, -local.z );
+                if ( !behind && local.x > 0f )
+                    direction = pixels - center;
+                if ( direction.Length < 0.001f )
+                    direction = new Vector2( 0f, 1f );
+
+                var halfX = MathF.Max( 1f, center.x - EdgeMargin );
+                var halfY = MathF.Max( 1f, center.y - EdgeMargin );
+                var t = MathF.Min( halfX / MathF.Max( 0.001f, MathF.Abs( direction.x ) ), halfY / MathF.Max( 0.001f, MathF.Abs( direction.y ) ) );
+                pixels = center + direction * t;
+
+                item.OnEdge = true;
+                // "navigation" points up; screen y grows downwards
+                item.ArrowDegrees = (int)MathF.Round( MathF.Atan2( direction.y, direction.x ) * (180f / MathF.PI) + 90f );
+            }
+
+            item.X = (int)MathF.Round( pixels.x * scale );
+            item.Y = (int)MathF.Round( pixels.y * scale );
+            _layout.Add( item );
+        }
+    }
+
+    protected override int BuildHash()
+    {
+        var markers = WorldMarkers.Current;
+        var hash = HashCode.Combine( markers?.Revision ?? 0, _layout.Count );
+        foreach ( var item in _layout )
+            hash = HashCode.Combine( hash, item.X, item.Y, item.Metres, item.OnEdge, item.ArrowDegrees, item.Marker.Dim );
+
+        return hash;
+    }
+}

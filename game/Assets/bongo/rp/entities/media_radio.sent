@@ -1,0 +1,10 @@
+{
+  "Prefab": "bongo/rp/entities/media_radio.prefab",
+  "Title": "Radio",
+  "Description": "A radio that plays stations and links.",
+  "Category": "Media",
+  "IncludeCode": false,
+  "__references": [],
+  "__version": 0,
+  "PreviewIcon": "bongo/rp/entities/icons/media_radio.png"
+}

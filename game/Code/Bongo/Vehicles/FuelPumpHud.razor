@@ -1,0 +1,113 @@
+@using Sandbox;
+@namespace Bongo.Vehicles
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: the pump's display while you hold its nozzle (FuelNozzle, docs/cars-dealer-and-ownership.md, "Built:
+    hands-on refuelling"). Bottom right, where the vehicle panel sits while driving (you aren't driving while you
+    fill up), in the same Civic glass: units poured and the running price, then the tank's gauge once the nozzle
+    is in a car and a line saying what to do next. Not built from a mockup we approved.
+*@
+
+<root>
+    @if ( Nozzle is { } nozzle )
+    {
+        <div class="pump glass">
+            <div class="big">
+                <label class="num">@nozzle.Dispensed.ToString( "0.0" )</label>
+                <label class="unit">units</label>
+            </div>
+            <div class="sep"></div>
+            <div class="big">
+                <label class="num">@MoneyFormatter.Format( nozzle.ShownCost )</label>
+                <label class="unit">@(nozzle.Price > 0 ? $"{MoneyFormatter.Format( nozzle.Price )} a unit" : "free")</label>
+            </div>
+            <div class="sep"></div>
+            <div class="side">
+                @if ( Tank is { } tank )
+                {
+                    <div class="gauge @(nozzle.Flowing ? "flowing" : "")">
+                        <i>local_gas_station</i>
+                        <label class="num">@Percent( tank )%</label>
+                        <div class="bar"><div class="fill" style="width: @(tank.Fraction * 100f)%"></div></div>
+                    </div>
+                }
+                <div class="status">
+                    @if ( !string.IsNullOrEmpty( StatusKey ) )
+                    {
+                        <label class="key">@KeyLabel</label>
+                    }
+                    <label class="text">@Status</label>
+                </div>
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    /// <summary>True while the pump display shows; RpWeaponHud hides its ammo box and the phone moves up for it.</summary>
+    public static bool IsShowing { get; private set; }
+
+    FuelNozzle Nozzle => ShouldShow ? FuelNozzle.LocalHeld : null;
+
+    VehicleFuel Tank => Nozzle?.Car is { } car && car.IsValid() ? car.GetComponent<VehicleFuel>() : null;
+
+    static bool ShouldShow
+    {
+        get
+        {
+            var hidden = GamePreferences.HiddenHud | (Player.FindLocalPlayer()?.HiddenHud ?? HudElement.None);
+            if ( (hidden & HudElement.Vitals) != 0 ) return false;
+            return !(SpawnMenuHost.IsOpen && SpawnMenuHost.GetActiveMode() is not ContextMenuHost);
+        }
+    }
+
+    static int Percent( VehicleFuel tank ) => tank.Fuel <= 0 ? 0 : Math.Max( 1, (int)MathF.Floor( tank.Fraction * 100f ) );
+
+    /// <summary>Whether the status line starts with the use key.</summary>
+    string StatusKey => Nozzle is { } nozzle && !nozzle.Flowing ? "use" : null;
+
+    string Status
+    {
+        get
+        {
+            var nozzle = Nozzle;
+            if ( nozzle is null ) return "";
+            if ( nozzle.Flowing ) return "Pumping. Let go to stop";
+            if ( nozzle.Full ) return "on the pump to hang up";
+            if ( nozzle.InHand ) return "hold at the car's fuel door";
+            return "hold at the fuel door to pump";
+        }
+    }
+
+    string KeyLabel
+    {
+        get
+        {
+            var action = Player.FindLocalPlayer()?.Controller?.UseButton;
+            if ( string.IsNullOrEmpty( action ) ) return "E";
+            return (Input.GetButtonOrigin( action ) ?? action).ToUpperInvariant();
+        }
+    }
+
+    protected override void OnUpdate()
+    {
+        IsShowing = Nozzle is not null;
+    }
+
+    protected override void OnDisabled()
+    {
+        IsShowing = false;
+    }
+
+    protected override int BuildHash()
+    {
+        var nozzle = Nozzle;
+        if ( nozzle is null ) return 0;
+
+        var tank = Tank;
+        return HashCode.Combine( nozzle.Dispensed, nozzle.ShownCost, nozzle.Flowing, nozzle.Full, nozzle.InHand, tank is null ? -1 : Percent( tank ), KeyLabel );
+    }
+}

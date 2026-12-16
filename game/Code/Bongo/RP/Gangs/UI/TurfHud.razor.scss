@@ -1,0 +1,158 @@
+// bongo: the gang turf card, top left (the top right holds the job vote and lottery cards, the right edge the
+// notices). Tokens match RpHud.razor.scss and TerrorHud. The root stays transparent (a PanelComponent's root always
+// paints).
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+
+TurfHud {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    font-family: Poppins;
+    color: $text;
+
+    .glass {
+        background-color: rgba(16, 20, 28, 0.54);
+        backdrop-filter: blur(22px);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.28);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+    }
+
+    .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 5px;
+        flex-shrink: 0;
+    }
+
+    .card {
+        position: absolute;
+        left: 38px;
+        top: 26px;
+        width: 290px;
+        flex-direction: column;
+        gap: 4px;
+        padding: 10px 14px 11px 14px;
+        border-radius: 14px;
+    }
+
+    .head {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 3px;
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 6px;
+        }
+
+        .t {
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .count {
+            margin-left: auto;
+            font-size: 13px;
+            color: $dim;
+        }
+    }
+
+    .row {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        padding: 2px 6px;
+        border-radius: 7px;
+
+        &.here {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .name {
+            font-size: 13.5px;
+            white-space: nowrap;
+            overflow: hidden;
+            flex-grow: 1;
+        }
+
+        .own {
+            font-size: 12.5px;
+            color: $dim;
+        }
+
+        .mini {
+            width: 56px;
+            height: 5px;
+            border-radius: 3px;
+            overflow: hidden;
+            background-color: rgba(255, 255, 255, 0.16);
+
+            .fill {
+                height: 100%;
+            }
+        }
+    }
+
+    .zone {
+        flex-direction: column;
+        gap: 5px;
+        margin-top: 6px;
+        padding-top: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.14);
+
+        .zhead {
+            flex-direction: row;
+            align-items: center;
+        }
+
+        .zt {
+            font-size: 14.5px;
+            font-weight: 600;
+            flex-grow: 1;
+        }
+
+        .zp {
+            font-size: 15px;
+            font-weight: 700;
+        }
+
+        .bar {
+            height: 6px;
+            border-radius: 4px;
+            overflow: hidden;
+            background-color: rgba(255, 255, 255, 0.16);
+
+            .fill {
+                height: 100%;
+            }
+        }
+
+        .zs {
+            font-size: 12.5px;
+            color: $dim;
+        }
+
+        &.contested .zt {
+            color: #ffd36b;
+        }
+
+        &.defending .zt {
+            color: #ff9a8a;
+        }
+    }
+
+    .area {
+        margin-top: 4px;
+        font-size: 12.5px;
+        color: $dim;
+    }
+}

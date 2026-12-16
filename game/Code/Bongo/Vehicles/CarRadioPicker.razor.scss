@@ -1,0 +1,220 @@
+// bongo: the car radio picker (middle mouse while driving). Same tokens as the emergency light menu, the vehicle
+// panel and the Civic dock: Poppins, see-through frosted glass (our choice), white for the highlighted row, no
+// glow. A short list on the right, clear of the road ahead and of the vehicle panel in the bottom right corner.
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+$faint: rgba(236, 241, 248, 0.42);
+$ink: #11141a;
+$bad: #ff6170;
+
+CarRadioPicker {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    font-family: Poppins;
+    color: $text;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-end;
+    padding-right: 38px;
+
+    .glass {
+        background-color: rgba(16, 20, 28, 0.54);
+        backdrop-filter: blur(22px);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.28);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+    }
+
+    // what came on (or why not), and the first-time tip: above the vehicle panel, one fade out
+    .toast {
+        position: absolute;
+        right: 38px;
+        bottom: 134px;
+        max-width: 420px;
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 16px 9px 12px;
+        border-radius: 12px;
+        opacity: 1;
+        transition: opacity 0.6s ease-out;
+
+        &.fading {
+            opacity: 0;
+        }
+
+        > i {
+            font-size: 20px;
+            color: $dim;
+        }
+
+        &.bad > i {
+            color: $bad;
+        }
+
+        .key {
+            height: 28px;
+            padding: 0px 9px;
+            border-radius: 7px;
+            background-color: rgba(255, 255, 255, 0.92);
+            color: $ink;
+            font-size: 13.5px;
+            font-weight: 700;
+            align-items: center;
+            text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+        }
+
+        .line {
+            font-size: 14.5px;
+            font-weight: 600;
+        }
+    }
+
+    .picker {
+        width: 330px;
+        flex-direction: column;
+        padding: 12px 10px 10px 10px;
+        border-radius: 16px;
+    }
+
+    .head {
+        flex-direction: row;
+        align-items: baseline;
+        justify-content: space-between;
+        padding: 0px 8px 6px 8px;
+
+        .title {
+            font-size: 17px;
+            font-weight: 700;
+        }
+
+        .hint {
+            font-size: 12px;
+            color: $dim;
+        }
+    }
+
+    .list {
+        flex-direction: column;
+    }
+
+    .group {
+        padding: 7px 8px 3px 8px;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: $faint;
+    }
+
+    .more {
+        padding: 2px 8px;
+        font-size: 11.5px;
+        color: $faint;
+    }
+
+    .row {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px 6px 6px;
+        border-radius: 9px;
+
+        .mark {
+            width: 20px;
+            flex-shrink: 0;
+            font-size: 17px;
+            color: $dim;
+        }
+
+        .text {
+            flex-direction: column;
+            flex-grow: 1;
+            min-width: 0px;
+        }
+
+        .name {
+            font-size: 14.5px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .sub {
+            font-size: 11.5px;
+            color: $dim;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        &.current .name {
+            font-weight: 700;
+        }
+
+        &.hl {
+            background-color: rgba(255, 255, 255, 0.9);
+            color: $ink;
+            text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+
+            .mark,
+            .sub {
+                color: rgba(17, 20, 26, 0.7);
+            }
+        }
+
+        // the volume knob: a thin bar under the label; while turning it the row stays lit and the bar is green
+        .vol {
+            flex-direction: row;
+            align-items: center;
+            gap: 8px;
+            margin-top: 4px;
+
+            .track {
+                flex-grow: 1;
+                height: 4px;
+                border-radius: 2px;
+                background-color: rgba(255, 255, 255, 0.16);
+                overflow: hidden;
+            }
+
+            .fill {
+                height: 100%;
+                border-radius: 2px;
+                background-color: rgba(255, 255, 255, 0.85);
+            }
+
+            .pct {
+                width: 34px;
+                flex-shrink: 0;
+                font-size: 11.5px;
+                font-weight: 600;
+                text-align: right;
+            }
+        }
+
+        &.hl .vol {
+            .track {
+                background-color: rgba(17, 20, 26, 0.18);
+            }
+
+            .fill {
+                background-color: rgba(17, 20, 26, 0.8);
+            }
+        }
+
+        &.adjusting .vol .fill {
+            background-color: #3fb37f;
+        }
+    }
+
+    .state {
+        padding: 6px 8px 2px 8px;
+        font-size: 12.5px;
+        color: $dim;
+    }
+}

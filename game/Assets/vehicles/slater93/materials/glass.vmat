@@ -1,0 +1,13 @@
+Layer0
+{
+	shader "shaders/complex.shader_c"
+
+	F_TRANSLUCENT 1
+
+	TextureColor "vehicles/slater93/textures/UCB_Glass_Clean_dif_256.png"
+	TextureAmbientOcclusion "materials/default/default_ao.tga"
+	TextureNormal "materials/default/default_normal.tga"
+	TextureRoughness "materials/default/default_rough.tga"
+	TextureTranslucency "vehicles/slater93/textures/UCB_Glass_Clean_dif_256.png"
+	g_flOpacityScale "0.35"
+}

@@ -1,0 +1,135 @@
+// bongo: the Laws tab (CityTab.razor). The cards, buttons, toggles and inputs come from RpMenu.razor.scss;
+// this adds the numbered law list (docs/mockups/civic-v2.html, ".laws": numbered rounds, a hairline between
+// rows) and the ordinance rows. Same tokens as RpMenu.
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+$faint: rgba(236, 241, 248, 0.42);
+$cash: #6ff0b0;
+$accent: #8fd9ff;
+$red: #ff8a94;
+
+.citytab {
+    flex-shrink: 0;
+    flex-direction: column;
+
+    .lawhead {
+        flex-direction: row;
+        align-items: baseline;
+        gap: 10px;
+
+        .by {
+            font-size: 14px;
+            font-weight: 500;
+            color: $faint;
+        }
+    }
+
+    .laws {
+        flex-direction: column;
+    }
+
+    .law {
+        flex-direction: row;
+        align-items: center;
+        gap: 14px;
+        padding: 11px 0px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        font-size: 15.5px;
+
+        .num {
+            width: 28px;
+            height: 28px;
+            flex-shrink: 0;
+            border-radius: 14px;
+            background-color: rgba(255, 255, 255, 0.1);
+            justify-content: center;
+            align-items: center;
+            // a label's own text ignores justify-content: centre it explicitly, or the digit sits off the round
+            text-align: center;
+            line-height: 28px;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .txt {
+            flex-grow: 1;
+            flex-shrink: 1;
+            min-width: 0px;
+        }
+
+        .tag {
+            flex-shrink: 0;
+            padding: 2px 8px;
+            border-radius: 6px;
+            background-color: rgba(143, 217, 255, 0.14);
+            color: $accent;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+
+            &.pending {
+                background-color: rgba(255, 255, 255, 0.08);
+                color: $dim;
+            }
+        }
+
+        .rm {
+            flex-shrink: 0;
+            font-size: 18px;
+            color: $faint;
+            cursor: pointer;
+
+            &:hover { color: $red; }
+        }
+
+        &.default .txt { color: $dim; }
+    }
+
+    .addlaw {
+        margin-top: 14px;
+    }
+
+    .ord {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 0px;
+
+        .g {
+            flex-grow: 1;
+            flex-shrink: 1;
+            min-width: 0px;
+            flex-direction: column;
+        }
+
+        .b {
+            font-size: 15px;
+            font-weight: 600;
+        }
+
+        .p {
+            margin-top: 2px;
+            font-size: 13px;
+            color: $dim;
+        }
+    }
+
+    .choices {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .wantedcard {
+        border: 1px solid rgba(255, 77, 94, 0.4);
+
+        .h4 { color: $red; }
+
+        .why {
+            margin-bottom: 6px;
+            font-size: 13.5px;
+            color: $dim;
+        }
+    }
+}

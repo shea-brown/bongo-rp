@@ -1,0 +1,998 @@
+// bongo: the phone and the payphone (docs/mockups/phone.html, Civic v2). Same tokens as RpHud.razor.scss and
+// RpMenu.razor.scss: Poppins, see-through frosted glass, radius by role. Sizes are the game's own at 1080p; the
+// screen panel scales them. The root stays transparent and lets clicks through: a PanelComponent's root always
+// paints, and only the phone itself takes the mouse.
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+$faint: rgba(236, 241, 248, 0.42);
+$line: rgba(255, 255, 255, 0.14);
+$red: #ff4d5e;
+$hot: #ff8a94;
+$warn: #ffb547;
+$cash: #6ff0b0;
+$blue: #56b7f9;
+$ink: #11141a;
+
+RpPhone {
+    position: absolute;
+    left: 0px;
+    top: 0px;
+    right: 0px;
+    bottom: 0px;
+    pointer-events: none;
+    font-family: Poppins;
+    color: $text;
+
+    .glass {
+        position: absolute;
+        background-color: rgba(16, 20, 28, 0.62);
+        backdrop-filter: blur(22px);
+        border: 1px solid $line;
+        box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.28);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+    }
+
+    .grow {
+        flex-grow: 1;
+    }
+
+    .b {
+        font-weight: 600;
+    }
+
+    .key {
+        min-width: 22px;
+        height: 22px;
+        padding: 0px 6px;
+        border-radius: 6px;
+        background-color: rgba(255, 255, 255, 0.92);
+        color: #12151b;
+        font-size: 12px;
+        font-weight: 700;
+        justify-content: center;
+        align-items: center;
+        flex-shrink: 0;
+        text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+
+        i {
+            font-size: 15px;
+            color: #12151b;
+        }
+    }
+
+    .btn {
+        flex-direction: row;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        font-size: 14px;
+        font-weight: 600;
+        border-radius: 6px;
+        padding: 8px 14px;
+        color: $ink;
+        background-color: #ffffff;
+        text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+        cursor: pointer;
+        flex-shrink: 0;
+
+        i {
+            font-size: 16px;
+            color: $ink;
+        }
+
+        &:hover {
+            background-color: #e6ebf2;
+        }
+
+        &.ghost {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: $text;
+
+            i {
+                color: $text;
+            }
+
+            &:hover {
+                background-color: rgba(255, 255, 255, 0.18);
+            }
+        }
+
+        &.no {
+            background-color: rgba(255, 77, 94, 0.9);
+            color: #ffffff;
+        }
+
+        &.small {
+            padding: 6px 10px;
+            font-size: 12.5px;
+        }
+
+        &.off {
+            opacity: 0.45;
+        }
+    }
+
+    .note {
+        font-size: 12.5px;
+        color: $faint;
+        margin: 6px 4px;
+    }
+
+    .lbl {
+        font-size: 12.5px;
+        font-weight: 500;
+        color: $faint;
+        margin: 10px 4px 6px 4px;
+    }
+
+    .field {
+        min-height: 38px;
+        border-radius: 10px;
+        background-color: rgba(0, 0, 0, 0.28);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        padding: 8px 12px;
+        font-size: 14px;
+        color: $text;
+        pointer-events: all;
+
+        &.tall {
+            min-height: 92px;
+        }
+    }
+
+    .hints {
+        flex-direction: row;
+        justify-content: center;
+        gap: 16px;
+        padding: 10px 0px 14px 0px;
+        border-top: 1px solid rgba(255, 255, 255, 0.07);
+        margin-top: 8px;
+
+        .hint {
+            flex-direction: row;
+            align-items: center;
+            gap: 6px;
+            font-size: 12.5px;
+            color: $faint;
+        }
+    }
+
+    // ---- the phone ----
+
+    .phone {
+        right: 38px;
+        bottom: 38px;
+        width: 360px;
+        height: 690px;
+        padding: 12px;
+        border-radius: 34px;
+        pointer-events: all;
+
+        // it slides up from below the bottom edge when it comes out, and back down when it's put away (we
+        // 2026-12-10: "you're pulling out your phone, you're pulling it up"). 880px clears the screen from either
+        // height, driving or not; the razor keeps it drawn with .away until the slide down has finished.
+        transform: translateY(0px);
+        transition: transform 0.22s ease-out;
+
+        &:intro {
+            transform: translateY(880px);
+        }
+
+        &.away {
+            transform: translateY(880px);
+            transition: transform 0.2s ease-in;
+            pointer-events: none;
+        }
+
+        // the driving panel takes the bottom right corner
+        &.driving {
+            bottom: 134px;
+        }
+    }
+
+    .scr {
+        flex-grow: 1;
+        flex-direction: column;
+        border-radius: 24px;
+        background-color: rgba(8, 11, 16, 0.42);
+        overflow: hidden;
+    }
+
+    .status {
+        flex-direction: row;
+        justify-content: space-between;
+        padding: 12px 20px 6px 20px;
+        font-size: 13px;
+        font-weight: 600;
+        color: $dim;
+    }
+
+    .oncall {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        margin: 2px 12px 4px 12px;
+        padding: 6px 12px;
+        border-radius: 10px;
+        background-color: rgba(111, 240, 176, 0.22);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+
+        i {
+            font-size: 16px;
+            color: $cash;
+        }
+    }
+
+    .app {
+        flex-grow: 1;
+        flex-direction: column;
+        padding: 4px 16px 0px 16px;
+        overflow: hidden;
+    }
+
+    .ahead {
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        height: 40px;
+        margin-bottom: 6px;
+        flex-shrink: 0;
+
+        i {
+            font-size: 20px;
+            color: $dim;
+        }
+
+        .back, .act {
+            cursor: pointer;
+
+            &:hover {
+                color: $text;
+            }
+        }
+
+        .act {
+            width: 30px;
+            height: 30px;
+            border-radius: 15px;
+            background-color: rgba(255, 255, 255, 0.1);
+            justify-content: center;
+            align-items: center;
+            font-size: 16px;
+        }
+
+        .h3 {
+            font-size: 20px;
+            font-weight: 700;
+        }
+
+        .clip {
+            max-width: 190px;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            overflow: hidden;
+        }
+
+        .r {
+            font-size: 13px;
+            color: $faint;
+        }
+    }
+
+    .sub {
+        font-size: 12.5px;
+        color: $faint;
+        margin: -6px 4px 6px 4px;
+    }
+
+    // home: a list of apps, each with a live line
+    .big-time {
+        font-size: 44px;
+        font-weight: 600;
+        margin: 6px 4px 2px 4px;
+    }
+
+    .big-date {
+        font-size: 13.5px;
+        color: $dim;
+        margin: 0px 4px 14px 4px;
+    }
+
+    .al {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        height: 50px;
+        padding: 0px 8px;
+        border-radius: 10px;
+        cursor: pointer;
+        flex-shrink: 0;
+
+        &:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .ai {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            background-color: rgba(255, 255, 255, 0.1);
+            justify-content: center;
+            align-items: center;
+            flex-shrink: 0;
+
+            i {
+                font-size: 19px;
+            }
+
+            &.em {
+                background-color: rgba(255, 77, 94, 0.85);
+            }
+        }
+    }
+
+    .tx {
+        flex-grow: 1;
+        flex-shrink: 1;
+        flex-direction: column;
+        overflow: hidden;
+
+        .b {
+            font-size: 15px;
+            font-weight: 600;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            overflow: hidden;
+        }
+
+        .s {
+            font-size: 12.5px;
+            color: $dim;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            overflow: hidden;
+        }
+    }
+
+    .n {
+        min-width: 20px;
+        height: 20px;
+        padding: 0px 6px;
+        border-radius: 10px;
+        background-color: rgba(255, 255, 255, 0.9);
+        color: $ink;
+        font-size: 12px;
+        font-weight: 700;
+        justify-content: center;
+        align-items: center;
+        text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+        flex-shrink: 0;
+
+        &.hot {
+            background-color: $red;
+            color: #ffffff;
+        }
+    }
+
+    // lists: contacts, recents, threads, cars, laws
+    .list {
+        flex-direction: column;
+        flex-shrink: 1;
+        overflow: scroll;
+    }
+
+    .ct {
+        flex-direction: row;
+        align-items: center;
+        gap: 11px;
+        min-height: 46px;
+        padding: 0px 6px;
+        border-radius: 8px;
+        cursor: pointer;
+        flex-shrink: 0;
+
+        &:hover {
+            background-color: rgba(255, 255, 255, 0.07);
+        }
+
+        .tx .b {
+            font-size: 14.5px;
+        }
+
+        .tx .s {
+            font-size: 12px;
+            color: $faint;
+        }
+
+        .when {
+            font-size: 12px;
+            color: $faint;
+        }
+
+        &.missed .tx .b {
+            color: $hot;
+        }
+    }
+
+    .av {
+        width: 32px;
+        height: 32px;
+        border-radius: 16px;
+        background-color: #2a303c;
+        color: $dim;
+        justify-content: center;
+        align-items: center;
+        font-size: 12px;
+        font-weight: 600;
+        flex-shrink: 0;
+
+        i {
+            font-size: 17px;
+        }
+
+        &.pp {
+            border-radius: 8px;
+        }
+
+        &.em {
+            background-color: rgba(255, 77, 94, 0.85);
+            color: #ffffff;
+        }
+    }
+
+    .round {
+        width: 30px;
+        height: 30px;
+        border-radius: 15px;
+        background-color: rgba(255, 255, 255, 0.1);
+        justify-content: center;
+        align-items: center;
+        flex-shrink: 0;
+        cursor: pointer;
+
+        i {
+            font-size: 15px;
+        }
+
+        &:hover {
+            background-color: rgba(255, 255, 255, 0.22);
+        }
+    }
+
+    .share {
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        margin: 4px 0px 6px 0px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background-color: rgba(255, 255, 255, 0.07);
+        font-size: 13px;
+        color: $dim;
+        flex-shrink: 0;
+    }
+
+    .newmsg {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+        flex-shrink: 0;
+    }
+
+    .tabs3 {
+        flex-direction: row;
+        justify-content: space-around;
+        padding: 8px 0px 10px 0px;
+        border-top: 1px solid rgba(255, 255, 255, 0.07);
+        flex-shrink: 0;
+
+        .tab {
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            font-size: 11.5px;
+            color: $faint;
+            cursor: pointer;
+
+            i {
+                font-size: 19px;
+            }
+
+            &.on {
+                color: $text;
+                font-weight: 600;
+            }
+        }
+    }
+
+    // keypads (the phone's and the payphone's)
+    .dial {
+        height: 52px;
+        border-radius: 10px;
+        background-color: rgba(0, 0, 0, 0.3);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        justify-content: center;
+        align-items: center;
+        font-size: 26px;
+        font-weight: 600;
+        color: $text;
+        padding: 0px 14px;
+        flex-shrink: 0;
+        pointer-events: all;
+    }
+
+    .pad {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 14px 0px;
+        flex-shrink: 0;
+
+        .padkey {
+            width: 94px;
+            height: 50px;
+            border-radius: 10px;
+            background-color: rgba(255, 255, 255, 0.08);
+            justify-content: center;
+            align-items: center;
+            font-size: 20px;
+            font-weight: 600;
+            cursor: pointer;
+
+            &:hover {
+                background-color: rgba(255, 255, 255, 0.16);
+            }
+
+            &.em {
+                background-color: rgba(255, 77, 94, 0.85);
+                font-size: 17px;
+            }
+        }
+    }
+
+    .acts {
+        flex-direction: row;
+        gap: 8px;
+        flex-shrink: 0;
+        margin-top: 8px;
+
+        .btn {
+            flex-grow: 1;
+        }
+    }
+
+    // texts and typed call lines
+    .thread {
+        flex-grow: 1;
+        flex-direction: column;
+        justify-content: flex-end;
+        gap: 7px;
+        overflow: hidden;
+    }
+
+    .mb {
+        max-width: 78%;
+        flex-direction: column;
+        padding: 8px 12px;
+        border-radius: 14px;
+        font-size: 14px;
+        flex-shrink: 0;
+
+        .small {
+            font-size: 11px;
+            opacity: 0.6;
+            margin-top: 2px;
+        }
+
+        &.them {
+            align-self: flex-start;
+            background-color: rgba(255, 255, 255, 0.1);
+            border-bottom-left-radius: 4px;
+        }
+
+        &.me {
+            align-self: flex-end;
+            background-color: rgba(255, 255, 255, 0.88);
+            color: $ink;
+            text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+            border-bottom-right-radius: 4px;
+        }
+    }
+
+    .compose {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        margin: 8px 0px 14px 0px;
+        flex-shrink: 0;
+
+        .in {
+            flex-grow: 1;
+            height: 38px;
+            border-radius: 19px;
+            background-color: rgba(0, 0, 0, 0.28);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            padding: 0px 14px;
+            align-items: center;
+            font-size: 13.5px;
+            color: $text;
+            pointer-events: all;
+        }
+
+        .send {
+            width: 38px;
+            height: 38px;
+            border-radius: 19px;
+            background-color: #ffffff;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            flex-shrink: 0;
+
+            i {
+                font-size: 18px;
+                color: $ink;
+            }
+        }
+    }
+
+    // the call
+    .callview {
+        flex-grow: 1;
+        flex-direction: column;
+    }
+
+    .callwho {
+        flex-direction: column;
+        align-items: center;
+        margin-top: 18px;
+        flex-shrink: 0;
+
+        .av {
+            width: 84px;
+            height: 84px;
+            border-radius: 42px;
+            margin-bottom: 12px;
+            background-color: #2b313d;
+            font-size: 28px;
+            font-weight: 700;
+            color: $text;
+            border: 3px solid $blue;
+        }
+
+        .h4 {
+            font-size: 23px;
+            font-weight: 700;
+        }
+
+        .sub {
+            margin: 3px 0px 0px 0px;
+            font-size: 13.5px;
+            color: $dim;
+        }
+    }
+
+    .callbtns {
+        flex-direction: row;
+        justify-content: center;
+        gap: 22px;
+        margin: 22px 0px 12px 0px;
+        flex-shrink: 0;
+
+        .cb {
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: $dim;
+            cursor: pointer;
+
+            .ci {
+                width: 54px;
+                height: 54px;
+                border-radius: 27px;
+                background-color: rgba(255, 255, 255, 0.12);
+                justify-content: center;
+                align-items: center;
+
+                i {
+                    font-size: 22px;
+                }
+            }
+
+            &.end .ci {
+                background-color: rgba(255, 77, 94, 0.9);
+            }
+
+            &.ok .ci {
+                background-color: rgba(70, 200, 130, 0.9);
+            }
+        }
+    }
+
+    .talk {
+        flex-direction: row;
+        gap: 8px;
+        align-items: center;
+        margin: 4px 0px 8px 0px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background-color: rgba(255, 255, 255, 0.06);
+        font-size: 13px;
+        color: $dim;
+        flex-shrink: 0;
+
+        i {
+            font-size: 16px;
+        }
+    }
+
+    // 911
+    .e911 {
+        flex-direction: column;
+        flex-shrink: 0;
+
+        .where {
+            flex-direction: row;
+            align-items: center;
+            gap: 8px;
+            margin: 12px 2px;
+            font-size: 13px;
+            color: $dim;
+
+            i {
+                font-size: 16px;
+            }
+        }
+
+        .onduty {
+            font-size: 13px;
+            color: $dim;
+            margin: 0px 2px 14px 2px;
+        }
+
+        .send911 {
+            padding: 12px;
+            font-size: 15px;
+            background-color: rgba(255, 77, 94, 0.9);
+            color: #ffffff;
+
+            &:hover {
+                background-color: $red;
+            }
+        }
+    }
+
+    // cars
+    .car {
+        flex-direction: column;
+        padding: 12px 12px 13px 12px;
+        border-radius: 12px;
+        background-color: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        margin-bottom: 10px;
+        flex-shrink: 0;
+
+        .top {
+            flex-direction: row;
+            justify-content: space-between;
+            align-items: center;
+
+            .b {
+                font-size: 16px;
+            }
+
+            .plate {
+                font-size: 12px;
+                color: $faint;
+                font-weight: 600;
+            }
+        }
+
+        .st {
+            font-size: 12.5px;
+            color: $dim;
+            margin-top: 2px;
+        }
+
+        &.wreck .st {
+            color: $warn;
+        }
+
+        .gauge {
+            flex-direction: row;
+            align-items: center;
+            gap: 6px;
+            margin: 10px 0px 12px 0px;
+            font-size: 13px;
+            font-weight: 600;
+
+            i {
+                font-size: 15px;
+                color: $dim;
+                flex-shrink: 0;
+            }
+
+            // the health and fuel numbers: never wrap the % onto its own line ("65" over "%"), and keep a gap
+            // to the bar even at 100% (2026-12-10)
+            .v {
+                flex-shrink: 0;
+                white-space: nowrap;
+                min-width: 40px;
+            }
+
+            .bar {
+                flex-grow: 1;
+                flex-shrink: 1;
+                height: 5px;
+                border-radius: 99px;
+                background-color: rgba(255, 255, 255, 0.14);
+                overflow: hidden;
+                margin: 0px 6px 0px 4px;
+
+                .fill {
+                    height: 100%;
+                    border-radius: 99px;
+                    background-color: #e6ebf2;
+                }
+            }
+        }
+
+        .acts {
+            margin-top: 0px;
+
+            .btn {
+                flex-grow: 0;
+            }
+        }
+    }
+
+    // city
+    .citystats {
+        flex-direction: row;
+        gap: 10px;
+        flex-shrink: 0;
+
+        .stat {
+            flex-grow: 1;
+            flex-direction: column;
+            padding: 8px 12px;
+            border-radius: 10px;
+            background-color: rgba(255, 255, 255, 0.06);
+
+            .lbl {
+                margin: 0px 0px 2px 0px;
+            }
+
+            .v {
+                font-size: 20px;
+                font-weight: 700;
+            }
+        }
+    }
+
+    .alert {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        margin-top: 10px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background-color: rgba(255, 77, 94, 0.22);
+        font-size: 13px;
+        flex-shrink: 0;
+
+        i {
+            font-size: 18px;
+            color: $hot;
+        }
+    }
+
+    .law {
+        flex-direction: row;
+        gap: 10px;
+        padding: 6px 4px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        flex-shrink: 0;
+
+        .num {
+            width: 20px;
+            font-size: 13px;
+            font-weight: 700;
+            color: $faint;
+            flex-shrink: 0;
+        }
+
+        .tx {
+            font-size: 13px;
+            color: $text;
+        }
+    }
+
+    // ---- the payphone: same family, its own frame ----
+
+    .payphone {
+        right: 38px;
+        bottom: 38px;
+        width: 360px;
+        flex-direction: column;
+        padding: 18px 18px 16px 18px;
+        border-radius: 20px;
+        pointer-events: all;
+
+        .ph {
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+
+            .h3 {
+                font-size: 20px;
+                font-weight: 700;
+            }
+
+            .num {
+                font-size: 13px;
+                color: $faint;
+            }
+        }
+
+        .sub {
+            margin: 3px 0px 14px 0px;
+            font-size: 13px;
+            color: $dim;
+        }
+
+        .boothcall {
+            flex-direction: column;
+            height: 430px;
+        }
+
+        .foot {
+            margin-top: 12px;
+            font-size: 12.5px;
+            color: $faint;
+        }
+    }
+
+    // ---- the toast while the phone is away ----
+
+    .toast {
+        right: 38px;
+        bottom: 134px;
+        width: 340px;
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        padding: 11px 14px;
+        border-radius: 14px;
+        pointer-events: none;
+
+        .av {
+            width: 40px;
+            height: 40px;
+            border-radius: 20px;
+            background-color: #2b313d;
+            font-size: 15px;
+            font-weight: 700;
+            color: $text;
+            border: 2px solid $blue;
+        }
+
+        .tx .b {
+            font-size: 15.5px;
+        }
+
+        .k {
+            flex-direction: row;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: $dim;
+            flex-shrink: 0;
+        }
+    }
+}

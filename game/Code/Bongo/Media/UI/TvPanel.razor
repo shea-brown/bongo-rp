@@ -1,0 +1,564 @@
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Bongo.Media.UI
+@inherits PanelComponent
+
+@*
+    bongo: the TV panel (docs/media-radios-tvs.md, "Built: TVs"), a sibling of the radio panel (MediaPanel) in the same
+    Civic style. Opened by E on a TV or projector (MediaTv); a projector's controllers also get its picture size
+    ("Built: flat screens and projectors"). E on a screen you aren't watching watches it; E again opens this panel
+    (opt-in, "Viewing and control (2026-12-10)"). Everyone gets Stop watching, mute for me, the quality and screens-at-once for this
+    machine, and who may change it; whoever may change the TV (MediaTv.Access, staff always) also gets pause, skip,
+    off, volume and a link field, and the owner (or staff) sets who may change it. Every change is a host request
+    (MediaTv.Panel.cs) whose answer shows here. The root stays transparent (a PanelComponent's root always paints).
+*@
+
+<root class="@(IsOpen ? "open" : "") @(IsOpen && _docked ? "docked" : "")">
+    @if ( IsOpen && _tv.IsValid() )
+    {
+        <div class="tv" @ref="Body">
+            <div class="head">
+                <i>tv</i>
+                <div class="titles">
+                    <label class="title">@Title</label>
+                    <label class="sub">Only people who press E on it see and hear it (about 25 m)</label>
+                </div>
+                <div class="grow"></div>
+                <div class="close" @onclick="@Close"><i>close</i></div>
+            </div>
+
+            <div class="now @(_tv.HasMedia ? "on" : "")">
+                <div class="dot"></div>
+                <div class="text">
+                    <label class="cap">@NowCaption</label>
+                    <label class="name">@(_tv.HasMedia ? _tv.NowShowing : "Nothing on")</label>
+                    @if ( _tv.HasMedia )
+                    {
+                        <label class="by">@ByLine</label>
+                    }
+                </div>
+            </div>
+
+            <div class="watch-row">
+                @if ( Watching )
+                {
+                    <div class="btn ghost" @onclick="@ToggleWatch"><i>visibility_off</i><label>Stop watching</label></div>
+                }
+                else if ( _docked && Viewing is not null && Viewing.CanStartWatching( _tv ) )
+                {
+                    @* the E panel has no Watch: E itself watches first (2026-12-10). From the C menu you may be far off. *@
+                    <div class="btn" @onclick="@ToggleWatch"><i>visibility</i><label>Watch</label></div>
+                }
+                <label class="watch-note">@WatchNote</label>
+            </div>
+
+            <div class="section-row">
+                <label class="section">Who can change it</label>
+                <label class="section-note">@AccessNote</label>
+            </div>
+            @if ( CanSetAccess )
+            {
+                <div class="mine access">
+                    @foreach ( var choice in MediaAccessRules.Choices )
+                    {
+                        var c = choice;
+                        <div class="btn small @(_tv.Access == c ? "" : "ghost")" @onclick="@(() => SetAccess( c ))"><label>@MediaAccessRules.Label( c )</label></div>
+                    }
+                </div>
+            }
+
+            @if ( CanControl )
+            {
+                @if ( _tv.HasMedia )
+                {
+                    <div class="controls">
+                        @if ( !_tv.IsLive )
+                        {
+                            <div class="btn ghost small" @onclick="@(() => Seek( 0, true ))"><i>replay</i><label>Start</label></div>
+                            <div class="btn ghost small" @onclick="@(() => Seek( -10, false ))"><i>replay_10</i><label>10 s</label></div>
+                            <div class="btn small" @onclick="@TogglePause"><i>@(_tv.Paused ? "play_arrow" : "pause")</i><label>@(_tv.Paused ? "Play" : "Pause")</label></div>
+                            <div class="btn ghost small" @onclick="@(() => Seek( 30, false ))"><i>forward_30</i><label>30 s</label></div>
+                        }
+                        <div class="grow"></div>
+                        <div class="btn ghost small" @onclick="@TurnOff"><i>power_settings_new</i><label>Turn off</label></div>
+                    </div>
+                }
+
+                <div class="section-row">
+                    <label class="section">Volume</label>
+                    <label class="section-note">for everyone watching</label>
+                    <div class="grow"></div>
+                    <label class="pct">@($"{_tv.Volume * 100:0}%")</label>
+                </div>
+                <div class="volume">
+                    @for ( var i = 1; i <= VolumeSteps; i++ )
+                    {
+                        var step = i;
+                        <div class="cell @(step <= VolumeLevel ? "on" : "")" @onclick="@(() => SetVolume( step ))"></div>
+                    }
+                </div>
+
+                @if ( _tv.Display == TvDisplay.Projector )
+                {
+                    <div class="section-row">
+                        <label class="section">Picture size</label>
+                        <label class="section-note">@ProjectionNote</label>
+                    </div>
+                }
+
+                @* screen share (TvShareRow): draws nothing unless the server has a relay (MediaShare) *@
+                <TvShareRow Tv="@_tv" CanControl="@CanControl" />
+
+                @if ( _allowLinks )
+                {
+                    <label class="section">Play a link</label>
+                    <div class="link">
+                        <TextEntry @ref="LinkEntry" class="link-entry" Placeholder="Paste a YouTube, Twitch or Kick link, or a video file" />
+                        <div class="btn" @onclick="@PlayLink"><label>Play</label></div>
+                        <div class="btn ghost" @onclick="@(() => MediaBrowser.OpenFor( _tv ))"><i>travel_explore</i><label>Browse</label></div>
+                    </div>
+                    @if ( !string.IsNullOrEmpty( _linkError ) )
+                    {
+                        <label class="error">@_linkError</label>
+                    }
+                    else
+                    {
+                        <label class="hint">@($"{MediaPolicy.AllowedTvSitesText}. To share your screen, go live on Twitch or Kick and paste your channel link.")</label>
+                    }
+                }
+            }
+            else
+            {
+                <label class="note">@ReadOnlyNote</label>
+            }
+
+            @if ( !string.IsNullOrEmpty( _status ) )
+            {
+                <label class="status @(_statusOk ? "ok" : "bad")">@_status</label>
+            }
+
+            <div class="section-row">
+                <label class="section">Picture</label>
+                <label class="section-note">for you; lower is easier on your computer</label>
+            </div>
+            <div class="mine">
+                @foreach ( var height in MediaTvSystem.QualityChoices )
+                {
+                    var h = height;
+                    <div class="btn small @(MediaTvSystem.EffectiveQuality == h ? "" : "ghost")" @onclick="@(() => SetQuality( h ))"><label>@($"{h}p")</label></div>
+                }
+                <div class="grow"></div>
+                <div class="btn ghost small" @onclick="@ToggleMute">
+                    <i>@(Muted ? "volume_up" : "volume_off")</i>
+                    <label>@(Muted ? "Unmute for me" : "Mute for me")</label>
+                </div>
+            </div>
+            <div class="mine">
+                <label class="mine-note">Screens playing at once, for you:</label>
+                @foreach ( var count in MediaTvSystem.MaxVideoChoices )
+                {
+                    var n = count;
+                    <div class="btn small @(MediaTvSystem.EffectiveMaxVideos == n ? "" : "ghost")" @onclick="@(() => SetMaxVideos( n ))"><label>@n</label></div>
+                }
+                <label class="mine-note">@(MediaTvSystem.EffectiveMaxVideos >= 2 ? "for a good computer" : "the nearest one")</label>
+            </div>
+
+            <div class="foot">
+                <label class="note">Watching stops when you die or respawn.</label>
+                @if ( _docked )
+                {
+                    <label class="to-close">Let go of</label>
+                    <label class="key">C</label>
+                    <label class="to-close">to close</label>
+                }
+                else
+                {
+                    <label class="key">E</label>
+                    <label class="to-close">or</label>
+                    <label class="key">Esc</label>
+                    <label class="to-close">to close</label>
+                }
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    /// <summary>Walking further than this from the TV closes the panel (the host accepts up to MediaTv.PanelReach).</summary>
+    const float CloseDistance = 260f;
+
+    const int VolumeSteps = 10;
+
+    public static TvPanel Current { get; private set; }
+
+    public bool IsOpen { get; private set; }
+
+    MediaTv _tv;
+    bool? _canControl;
+    bool _allowLinks = true;
+    string _status;
+    bool _statusOk;
+    string _linkError;
+    RealTimeSince _sinceOpened;
+    RealTimeSince _sinceClosed = 10f;
+    TextEntry LinkEntry;
+    Panel Body;
+
+    /// <summary>
+    /// Opened from the hold-C context menu by hovering the screen (MediaContextDock): docked on the left, usable with the
+    /// mouse from afar, closed with the menu. 2026-12-10: "if your cursor is on the screen and you go into the C
+    /// menu, it pops up on the left side of the screen ... so you don't have to be like right up close to it".
+    /// </summary>
+    bool _docked;
+
+    public bool IsDocked => IsOpen && _docked;
+
+    /// <summary>The mouse is over the open panel (the dock doesn't switch screens under it).</summary>
+    public bool IsPointerOver => IsOpen && Body.IsValid() && Body.Box.Rect.IsInside( Mouse.Position );
+
+    /// <summary>How the viewer starts watching from here: the E panel has no Watch button (E on the screen watches first).</summary>
+    string WatchHow => _docked ? "press Watch" : "close this and press E on it";
+
+    static string Capital( string text ) => string.IsNullOrEmpty( text ) ? text : char.ToUpperInvariant( text[0] ) + text[1..];
+
+    Player LocalPlayer => Player.FindLocalPlayer();
+
+    MediaTvSystem Viewing => MediaTvSystem.Current;
+
+    bool Watching => Viewing?.IsWatching( _tv ) == true;
+
+    bool Muted => _tv.IsValid() && MediaSpeaker.LocallyMuted.Contains( _tv.GameObject.Id );
+
+    bool Typing => InputFocus.Current is TextEntry;
+
+    int VolumeLevel => _tv.IsValid() ? (int)MathF.Round( _tv.Volume * VolumeSteps ) : 0;
+
+    /// <summary>The host's answer once it came; until then a guess (owner or staff), so the panel doesn't flicker.</summary>
+    bool CanControl => _canControl ?? (Staff.LocalIsStaff || _tv.IsMine);
+
+    string Title => _tv.IsMine ? $"Your {_tv.KindName}" : $"{_tv.OwnerName ?? "Someone"}'s {_tv.KindName}";
+
+    /// <summary>A projector's size setting, in metres (1 unit is an inch).</summary>
+    // bongo: no size buttons (2026-12-13: "just position the projector where you can, naturally")
+    string ProjectionNote => $"move it back for a bigger picture, up to {MediaTv.MaxProjectionWidth / 39.37f:0} m wide; bigger is dimmer";
+
+    string NowCaption => _tv.Status == "Loading..." ? "Loading..." : !_tv.HasMedia ? "Off" : _tv.IsLive ? "Live" : _tv.Paused ? "Paused" : "Now showing";
+
+    string ByLine
+    {
+        get
+        {
+            var time = _tv.IsLive ? "Live" : _tv.MediaDuration > 0
+                ? $"{Bimp.MediaSource.FormatTime( _tv.CurrentTime )} / {Bimp.MediaSource.FormatTime( _tv.MediaDuration )}"
+                : Bimp.MediaSource.FormatTime( _tv.CurrentTime );
+            // who put it on, and who changed it since (pause, skip, volume) when that's someone else
+            var put = !string.IsNullOrWhiteSpace( _tv.PutOnBy ) ? _tv.PutOnBy : _tv.ChangedBy;
+            var by = string.IsNullOrWhiteSpace( put ) ? "" : $"Put on by {put}. ";
+            if ( !string.IsNullOrWhiteSpace( _tv.ChangedBy ) && _tv.ChangedBy != put ) by += $"Last changed by {_tv.ChangedBy}. ";
+            return $"{by}{time}. Volume {_tv.Volume * 100:0}%.";
+        }
+    }
+
+    TvViewState ViewState => Viewing?.StateOf( _tv ) ?? TvViewState.Off;
+
+    /// <summary>What this machine is doing with the TV, and the viewer's own mute.</summary>
+    string WatchNote
+    {
+        get
+        {
+            var muted = Muted ? " Muted for you." : "";
+            switch ( ViewState )
+            {
+                case TvViewState.Off:
+                    return Viewing?.LastStopReason ?? $"Off. When something's on, people nearby see a blurred preview until they press E on it.{muted}";
+                case TvViewState.Playing:
+                    var playback = Viewing?.For( _tv );
+                    if ( playback?.Notice is { } notice ) return notice + muted;
+                    if ( playback?.Error is { } error ) return $"Can't play this here: {error}";
+                    if ( playback is null || playback.IsLoading ) return $"Watching. Loading the video...{muted}";
+                    return $"Watching.{muted}";
+                case TvViewState.OptedOut:
+                    return $"You stopped watching this. {Capital( WatchHow )} to watch again.";
+                case TvViewState.OtherNearer:
+                    return MediaTvSystem.EffectiveMaxVideos >= 2
+                        ? $"Other screens are playing for you. {Capital( WatchHow )} to switch to this one."
+                        : $"A nearer screen is playing for you (one at a time). {Capital( WatchHow )} to switch to this one.";
+                case TvViewState.OutOfRange:
+                    return "Too far away to see it. Come closer.";
+                case TvViewState.Blocked:
+                    return $"You block other people's media (bongo.media.block). {Capital( WatchHow )} to see this one anyway.";
+                case TvViewState.NotPicked:
+                    return $"Not watching. {Capital( WatchHow )} to see and hear it.";
+                case TvViewState.VideosOff:
+                    return "Videos are off on this machine (bongo.media.tv_max_videos 0).";
+                case TvViewState.Dead:
+                    return "It plays again once you're back.";
+                case TvViewState.Failed:
+                    return $"Can't play this here: {Viewing?.FailureOf( _tv )}. {Capital( WatchHow )} to try again.";
+                default:
+                    return "";
+            }
+        }
+    }
+
+    /// <summary>Whether this machine is the owner's or staff's: they get the "Who can change it" buttons (the host checks too).</summary>
+    bool CanSetAccess => _tv.IsMine || Staff.LocalIsStaff;
+
+    string AccessNote => CanSetAccess
+        ? (_tv.IsMine ? "you choose; staff always can" : $"{_tv.OwnerName ?? "the owner"} chooses; you're staff")
+        : MediaAccessRules.Describe( _tv.Access, _tv.OwnerName, false, _tv.KindName );
+
+    string ReadOnlyNote => $"You can't change this {_tv.KindName}. You can still stop watching it, or mute it for yourself.";
+
+    /// <summary>Whether the panel is open on this TV (MediaTv's E checks it before starting to watch).</summary>
+    public bool IsShowing( MediaTv tv ) => IsOpen && _tv == tv;
+
+    MediaAccess _infoAccess;
+
+    /// <summary>E on a TV: opens it, or closes it when it's already open.</summary>
+    public static void Toggle( MediaTv tv )
+    {
+        var panel = Current;
+        if ( panel is null || !tv.IsValid() ) return;
+
+        if ( panel.IsOpen && panel._tv == tv )
+        {
+            // the panel's own E check may have run first this frame
+            if ( panel._sinceOpened > 0.25f ) panel.Close();
+            return;
+        }
+
+        panel.OpenOn( tv, false );
+    }
+
+    public static void Open( MediaTv tv ) => Current?.OpenOn( tv, false );
+
+    /// <summary>From the hold-C context menu (MediaContextDock): docked on the left, closed with the menu.</summary>
+    public static void OpenDocked( MediaTv tv ) => Current?.OpenOn( tv, true );
+
+    void OpenOn( MediaTv tv, bool docked )
+    {
+        if ( !tv.IsValid() ) return;
+        if ( !docked && _sinceClosed < 0.25f ) return;
+        if ( docked && IsOpen && !_docked ) return; // the E panel is up: leave it be
+
+        // one media panel at a time
+        if ( MediaPanel.Current is { IsOpen: true } radio ) radio.Close();
+
+        _docked = docked;
+        _tv = tv;
+        _canControl = null;
+        _allowLinks = true;
+        _status = null;
+        _linkError = null;
+        IsOpen = true;
+        _sinceOpened = 0;
+        _infoAccess = tv.Access;
+        tv.RequestPanelInfo();
+        StateHasChanged();
+    }
+
+    public void Close()
+    {
+        if ( !IsOpen ) return;
+
+        IsOpen = false;
+        _tv = null;
+        _docked = false;
+        _sinceClosed = 0;
+        StateHasChanged();
+    }
+
+    /// <summary>The host's answer to <see cref="MediaTv.RequestPanelInfo"/>.</summary>
+    public void OnInfo( GameObject tvObject, bool canControl, bool allowLinks )
+    {
+        if ( !IsOpen || !_tv.IsValid() || _tv.GameObject != tvObject ) return;
+
+        _canControl = canControl;
+        _allowLinks = allowLinks;
+        StateHasChanged();
+    }
+
+    /// <summary>The host's answer to a change: shown under the link field (a link) or below the controls.</summary>
+    public void OnReply( GameObject tvObject, bool ok, bool aboutLink, string message )
+    {
+        if ( !IsOpen || !_tv.IsValid() || _tv.GameObject != tvObject ) return;
+
+        if ( aboutLink && !ok )
+        {
+            _linkError = message;
+            _status = null;
+        }
+        else
+        {
+            _status = message;
+            _statusOk = ok;
+            if ( aboutLink )
+            {
+                _linkError = null;
+                if ( LinkEntry is not null ) LinkEntry.Text = "";
+
+                // whoever puts something on is watching it
+                if ( ok ) Viewing?.Watch( _tv );
+            }
+        }
+
+        StateHasChanged();
+    }
+
+    void ToggleWatch()
+    {
+        if ( !_tv.IsValid() || Viewing is null ) return;
+
+        if ( Watching ) Viewing.StopWatching( _tv );
+        else Viewing.Watch( _tv );
+
+        Sound.Play( "sounds/ui/ui.select.sound" );
+        StateHasChanged();
+    }
+
+    void TogglePause()
+    {
+        if ( !_tv.IsValid() ) return;
+        _tv.RequestPause( !_tv.Paused );
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    void Seek( int seconds, bool restart )
+    {
+        if ( !_tv.IsValid() ) return;
+        _tv.RequestSeek( seconds, restart );
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    void TurnOff()
+    {
+        if ( !_tv.IsValid() ) return;
+        _tv.RequestStop();
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    void SetVolume( int step )
+    {
+        if ( !_tv.IsValid() ) return;
+        _tv.RequestVolume( step * 100 / VolumeSteps );
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    /// <summary>The owner's (or staff's) "Who can change it": a host request; the buttons follow the synced value.</summary>
+    void SetAccess( MediaAccess access )
+    {
+        if ( !_tv.IsValid() || _tv.Access == access ) return;
+        _tv.RequestAccess( (int)access );
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    void SetMaxVideos( int count )
+    {
+        MediaTvSystem.MaxVideos = count;
+        Sound.Play( "sounds/ui/ui.select.sound" );
+        StateHasChanged();
+    }
+
+    void SetQuality( int height )
+    {
+        MediaTvSystem.Quality = height;
+        Sound.Play( "sounds/ui/ui.select.sound" );
+        StateHasChanged();
+    }
+
+    void PlayLink()
+    {
+        if ( !_tv.IsValid() ) return;
+
+        // the same check the host runs (its blocklist aside), so most refusals show at once
+        var text = LinkEntry?.Text ?? "";
+        if ( !MediaPolicy.CheckTvLink( text, Staff.LocalIsStaff, out _, out var reason ) )
+        {
+            _linkError = reason;
+            StateHasChanged();
+            return;
+        }
+
+        _linkError = null;
+        _tv.RequestLink( text.Trim() );
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    void ToggleMute()
+    {
+        if ( !_tv.IsValid() ) return;
+
+        var id = _tv.GameObject.Id;
+        if ( !MediaSpeaker.LocallyMuted.Remove( id ) )
+            MediaSpeaker.LocallyMuted.Add( id );
+
+        StateHasChanged();
+    }
+
+    protected override void OnEnabled()
+    {
+        base.OnEnabled();
+        Current = this;
+    }
+
+    protected override void OnDisabled()
+    {
+        base.OnDisabled();
+        if ( Current == this ) Current = null;
+    }
+
+    protected override void OnUpdate()
+    {
+        if ( !IsOpen ) return;
+
+        if ( Input.EscapePressed )
+        {
+            Input.EscapePressed = false;
+            Close();
+            return;
+        }
+
+        // docked: it goes with the context menu
+        if ( _docked && !InspectCursor.IsOpen )
+        {
+            Close();
+            return;
+        }
+
+        if ( !_docked && !Typing && Input.Pressed( "use" ) && _sinceOpened > 0.25f )
+        {
+            Close();
+            return;
+        }
+
+        var player = LocalPlayer;
+        var tooFar = !_tv.IsValid() || (_docked
+            ? player.IsValid() && player.WorldPosition.Distance( _tv.SoundPosition ) > MediaContextDock.CloseDistance
+            : player.IsValid() && player.WorldPosition.Distance( _tv.WorldPosition ) > CloseDistance);
+        if ( !_tv.IsValid() || !player.IsValid() || player.Health <= 0 || player.IsDowned || tooFar )
+        {
+            Close();
+            return;
+        }
+
+        // the owner changed who may change it: ask the host again whether this player still may
+        if ( _tv.Access != _infoAccess )
+        {
+            _infoAccess = _tv.Access;
+            _tv.RequestPanelInfo();
+        }
+    }
+
+    protected override int BuildHash()
+    {
+        if ( !IsOpen || !_tv.IsValid() ) return HashCode.Combine( IsOpen );
+
+        var state = HashCode.Combine( _tv.PlayId, _tv.Title, _tv.Volume, _tv.ChangedBy, _tv.Paused, _tv.Status, _tv.MediaDuration, HashCode.Combine( (int)_tv.CurrentTime, _tv.ProjectionWidth ) );
+        var playback = Viewing?.For( _tv );
+        var mine = HashCode.Combine( Watching, Muted, MediaTvSystem.EffectiveQuality, playback?.IsLoading, playback?.HasVideo, playback?.Notice, playback?.Error, HashCode.Combine( Viewing?.LastStopReason, ViewState, MediaTvSystem.EffectiveMaxVideos ) );
+        var control = HashCode.Combine( _tv.Access, _tv.PutOnBy, _tv.OwnerName, _canControl, _allowLinks );
+        return HashCode.Combine( IsOpen, state, mine, control, _status, _statusOk, _linkError, _docked );
+    }
+}

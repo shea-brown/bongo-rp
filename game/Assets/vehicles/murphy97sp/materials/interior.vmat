@@ -1,0 +1,10 @@
+Layer0
+{
+	shader "shaders/complex.shader_c"
+
+
+	TextureColor "vehicles/murphy97sp/textures/UCB_BOTTOM_GT_Dif.png"
+	TextureAmbientOcclusion "materials/default/default_ao.tga"
+	TextureNormal "materials/default/default_normal.tga"
+	TextureRoughness "vehicles/murphy97sp/textures/UCB_Interior_Trim_tile3_Rough.png"
+}

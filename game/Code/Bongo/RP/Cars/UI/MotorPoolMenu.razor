@@ -1,0 +1,267 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: a motor pool's menu (docs/cars-dealer-and-ownership.md section 8, "Built: police motor pool"), opened by
+    pressing the pool's NPC (MotorPoolNpc), like the police garage's desk. The dealer menu's look (Civic glass,
+    Poppins), its classes and sizes: the vehicles the pool hands out, each with "Take out", and the car you have out
+    with where it is, its health and fuel and "Return". Walking away closes it. The root stays transparent (a
+    PanelComponent's root always paints).
+*@
+
+<root class="@(IsOpen ? "open" : "")">
+    @if ( IsOpen && Pool is not null )
+    {
+        <div class="pool">
+            <div class="head">
+                <i>@Icon</i>
+                <label class="title">@Pool.Name</label>
+                <div class="grow"></div>
+                <div class="close" @onclick="@Close"><i>close</i></div>
+            </div>
+
+            @if ( !IsMember )
+            {
+                <label class="empty">@($"Only {Members} take vehicles here.")</label>
+            }
+            else
+            {
+                <label class="section">Vehicles</label>
+                @if ( !Vehicles.Any() )
+                {
+                    <label class="empty">Nothing to hand out right now.</label>
+                }
+                @foreach ( var car in Vehicles )
+                {
+                    <div class="row">
+                        <div class="info">
+                            <label class="name">@car.Title</label>
+                            <label class="sub">@($"Free, full tank. {car.Description}")</label>
+                        </div>
+                        <div class="btn @(TakeBlocker is null ? "" : "off")" @onclick="@(() => Take( car ))"><label>@(Mine.IsValid() ? "Swap" : "Take out")</label></div>
+                    </div>
+                }
+
+                <label class="section">Yours</label>
+                @if ( !Mine.IsValid() )
+                {
+                    <label class="empty">@(Cooldown > 0 ? $"Your last car was destroyed. Another in {MotorPoolSystem.Clock( Cooldown )}." : "No car out.")</label>
+                }
+                else
+                {
+                    <div class="row">
+                        <div class="info">
+                            <div class="line">
+                                <label class="name">@Mine.Title</label>
+                                <label class="plate">@Mine.Plate</label>
+                            </div>
+                            <label class="sub">@MineText</label>
+                        </div>
+                        <div class="btn ghost @(ReturnBlocker is null ? "" : "off")" @onclick="@Return"><label>Return</label></div>
+                    </div>
+                }
+            }
+
+            @if ( !string.IsNullOrEmpty( _status ) )
+            {
+                <label class="status">@_status</label>
+            }
+
+            <label class="note">@Note</label>
+
+            <div class="foot">
+                <label class="key">Esc</label>
+                <label>to close</label>
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    /// <summary>Walking further than this from the NPC closes the menu (the host accepts up to MotorPoolSystem.UseReach).</summary>
+    const float CloseDistance = 210f;
+
+    public static MotorPoolMenu Current { get; private set; }
+
+    public bool IsOpen { get; private set; }
+
+    string _poolName;
+    Vector3 _npcAt;
+    string _status;
+    RealTimeSince _sinceRefresh;
+    RealTimeUntil _cooldown;
+
+    MotorPoolSystem.Pool Pool => MotorPoolSystem.Current?.Find( _poolName );
+    PlayerData Data => PlayerData.All.FirstOrDefault( x => x.IsValid() && x.IsMe );
+    Player LocalPlayer => Player.FindLocalPlayer();
+
+    bool IsMember => MotorPoolSystem.IsMember( Data, Pool );
+    string Members => RoleplayDoor.MembersLabelFor( Pool?.Def.Jobs );
+    string Icon => string.IsNullOrWhiteSpace( Pool?.Def.Icon ) ? "local_police" : Pool.Def.Icon;
+
+    IEnumerable<CarEntry> Vehicles => MotorPoolSystem.VehiclesOf( Pool );
+
+    float Cooldown => _cooldown > 0f ? (float)_cooldown : 0f;
+
+    /// <summary>The job car the local player has out from any pool (synced on the car), not a wreck.</summary>
+    RpVehicle Mine
+    {
+        get
+        {
+            var steamId = (long)(Connection.Local?.SteamId ?? default);
+            if ( steamId == 0 || Scene is null ) return null;
+
+            return Scene.GetAllComponents<RpVehicle>().FirstOrDefault( x => x.IsValid() && x.IsJobCar && x.OwnerSteamId == steamId
+                && !(x.GetComponent<CarHealth>() is { } health && health.IsValid() && health.IsWrecked) );
+        }
+    }
+
+    string MineText
+    {
+        get
+        {
+            var car = Mine;
+            var player = LocalPlayer;
+            if ( !car.IsValid() ) return "";
+
+            var where = InYard( car ) ? "In the yard" : player.IsValid() ? Capital( CarText.Where( player.WorldPosition, car.WorldPosition ) ) : "Out";
+            var health = car.GetComponent<CarHealth>();
+            var tank = car.GetComponent<VehicleFuel>();
+            var healthText = health.IsValid() ? $" Health {MathF.Round( health.Fraction * 100 )}%," : "";
+            var fuelText = tank.IsValid() ? $" fuel {MathF.Round( tank.Fraction * 100 )}%." : "";
+            return $"{where}.{healthText}{fuelText}";
+        }
+    }
+
+    static string Capital( string text ) => string.IsNullOrEmpty( text ) ? text : char.ToUpperInvariant( text[0] ) + text[1..];
+
+    bool InYard( RpVehicle car ) => car.IsValid() && string.Equals( car.PoolName, Pool?.Name, StringComparison.OrdinalIgnoreCase ) && MotorPoolSystem.InYard( Pool, car.WorldPosition );
+
+    string TakeBlocker => Cooldown > 0 ? $"Your last car was destroyed. Another in {MotorPoolSystem.Clock( Cooldown )}." : null;
+
+    string ReturnBlocker
+    {
+        get
+        {
+            var car = Mine;
+            if ( !car.IsValid() ) return "You haven't got a car out.";
+            if ( !InYard( car ) ) return "Bring it back to the yard first, then press Return.";
+            if ( car.GetComponentsInChildren<BaseChair>( true ).Any( x => x.IsOccupied ) ) return "Everyone out of it first.";
+            return null;
+        }
+    }
+
+    string Note => $"Free while you're on the job, one car each; only {Members} can drive them. Press Return here, or leave it empty in the yard for {MotorPoolSystem.ReturnSeconds:0} seconds, and it goes back. It's also taken back when it's left empty anywhere for {MotorPoolSystem.AbandonMinutes:0} minutes, or when you change job. Destroyed: another after {MotorPoolSystem.Clock( MotorPoolSystem.WreckCooldown )}.";
+
+    public void Open( string poolName, Vector3 npcAt )
+    {
+        if ( !Data.IsValid() || string.IsNullOrWhiteSpace( poolName ) ) return;
+
+        _poolName = poolName;
+        _npcAt = npcAt;
+        _status = null;
+        IsOpen = true;
+        _sinceRefresh = 0;
+        LocalPlayer?.RequestMotorPoolStatus();
+        StateHasChanged();
+    }
+
+    public void Close()
+    {
+        if ( !IsOpen ) return;
+
+        IsOpen = false;
+        StateHasChanged();
+    }
+
+    /// <summary>From the host: seconds until another car may be taken.</summary>
+    public void SetCooldown( float seconds )
+    {
+        _cooldown = MathF.Max( 0f, seconds );
+        StateHasChanged();
+    }
+
+    void Take( CarEntry car )
+    {
+        var blocker = TakeBlocker;
+        if ( blocker is not null )
+        {
+            _status = blocker;
+            return;
+        }
+
+        Send( p => p.RequestMotorPoolTake( _poolName, car.Id ) );
+    }
+
+    void Return()
+    {
+        var blocker = ReturnBlocker;
+        if ( blocker is not null )
+        {
+            _status = blocker;
+            return;
+        }
+
+        Send( p => p.RequestMotorPoolReturn( _poolName ) );
+    }
+
+    /// <summary>Asks the host; a refusal comes back as a notice, the car appears or goes in the world.</summary>
+    void Send( Action<Player> request )
+    {
+        var player = LocalPlayer;
+        if ( !player.IsValid() ) return;
+
+        request( player );
+        _status = null;
+        Sound.Play( "sounds/ui/ui.spawn.sound" );
+    }
+
+    protected override void OnEnabled()
+    {
+        base.OnEnabled();
+        Current = this;
+    }
+
+    protected override void OnDisabled()
+    {
+        base.OnDisabled();
+        if ( Current == this ) Current = null;
+    }
+
+    protected override void OnUpdate()
+    {
+        if ( !IsOpen ) return;
+
+        if ( Input.EscapePressed )
+        {
+            Input.EscapePressed = false;
+            Close();
+            return;
+        }
+
+        var player = LocalPlayer;
+        if ( !Data.IsValid() || !player.IsValid() || player.Health <= 0 || player.IsDowned || Pool is null
+            || player.WorldPosition.Distance( _npcAt ) > CloseDistance )
+        {
+            Close();
+            return;
+        }
+
+        if ( _sinceRefresh > 2f )
+        {
+            _sinceRefresh = 0;
+            player.RequestMotorPoolStatus();
+        }
+    }
+
+    protected override int BuildHash()
+    {
+        if ( !IsOpen ) return HashCode.Combine( IsOpen );
+
+        // the car's place, health and fuel move on their own; redraw about twice a second
+        return HashCode.Combine( IsOpen, _poolName, _status, IsMember, Mine?.Id, (int)Cooldown, (int)(Time.Now * 2f), Data?.JobDefinitionPath );
+    }
+}

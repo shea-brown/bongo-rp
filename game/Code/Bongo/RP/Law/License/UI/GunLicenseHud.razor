@@ -1,0 +1,84 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: the gun license chip (docs/crime-launch-plan.md, "Built: D"; GunLicenseOffice), top centre under where the
+    law banner goes. It shows only when it matters, so it isn't one more thing always on screen:
+    - a gun out (not job gear): "Licensed 32:10" in green, or "No gun license" in red;
+    - for a few seconds after the license changes (bought, renewed, revoked, run out);
+    - in the last minutes before it runs out (bongo.rp.license.warn_minutes).
+    Government jobs never see it. The root stays transparent (a PanelComponent's root always paints).
+*@
+
+@if ( !ShouldShow )
+    return;
+
+<root>
+    <div class="chip @(Data.HasGunLicense ? "ok" : "no")">
+        <i>badge</i>
+        @if ( Data.HasGunLicense )
+        {
+            <label>Gun license</label>
+            <label class="time">@GunLicenseOffice.Clock( Data.GunLicenseSecondsLeft )</label>
+        }
+        else
+        {
+            <label>No gun license</label>
+        }
+    </div>
+</root>
+
+@code
+{
+    /// <summary>Seconds the chip stays up after the license changes.</summary>
+    const float ChangeSeconds = 8f;
+
+    PlayerData Data => PlayerData.All.FirstOrDefault( x => x.IsValid() && x.IsMe );
+
+    float _lastUntil = -1f;
+    RealTimeSince _sinceChange = 999f;
+
+    /// <summary>A firearm in hand that isn't job gear.</summary>
+    bool GunOut
+    {
+        get
+        {
+            var player = Player.FindLocalPlayer();
+            var weapon = player.IsValid() ? player.GetComponent<PlayerInventory>()?.ActiveWeapon : null;
+            return weapon.IsValid() && PoliceSearch.IsFirearm( weapon ) && !InventoryRules.IsStock( player, weapon );
+        }
+    }
+
+    bool Warning => Data.HasGunLicense && GunLicenseOffice.WarnMinutes > 0f && Data.GunLicenseSecondsLeft <= GunLicenseOffice.WarnMinutes * 60f;
+
+    bool ShouldShow
+    {
+        get
+        {
+            var data = Data;
+            if ( !data.IsValid() || GunLicenseOffice.IsExempt( data ) ) return false;
+            if ( SpawnMenuHost.IsOpen && SpawnMenuHost.GetActiveMode() is not ContextMenuHost ) return false;
+            return GunOut || _sinceChange < ChangeSeconds || Warning;
+        }
+    }
+
+    protected override void OnUpdate()
+    {
+        var data = Data;
+        if ( !data.IsValid() ) return;
+
+        // the license changed (bought, renewed, revoked, ran out): show it for a moment; not on the first look
+        if ( _lastUntil >= 0f && data.GunLicenseUntil != _lastUntil )
+            _sinceChange = 0;
+
+        _lastUntil = data.GunLicenseUntil;
+    }
+
+    protected override int BuildHash()
+    {
+        if ( !ShouldShow ) return 0;
+        return HashCode.Combine( Data.HasGunLicense, (int)Data.GunLicenseSecondsLeft );
+    }
+}

@@ -1,0 +1,30 @@
+{
+  "Title": "Hobo",
+  "Description": "Street-level survival role with minimal gear and a filthy outfit. Throw poop at people (it smears their screen; slot 7, every few seconds), smoke a cigarette (hold attack to drag) and cough your lungs up with /cough or the hold-C wheel.",
+  "Category": "Civilian",
+  "AccentColor": "0.7294,0.7569,0.8275,1",
+  "Salary": 0,
+  "MaxPlayers": 6,
+  "SlotShare": 0.08,
+  "SlotCap": 12,
+  "Command": "/hobo",
+  "Order": 90,
+  "StartingItems": [
+    "weapons/crowbar/crowbar.prefab",
+    "bongo/rp/weapons/poop.prefab",
+    "bongo/rp/weapons/cigarette.prefab"
+  ],
+  "Clothing": [
+    "models/citizen_clothes/hat/beanie/beanie_green.clothing",
+    "models/citizen_clothes/hair/hair_shortscruffy/hair_shortscruffy_brown.clothing",
+    "models/citizen_clothes/hair/patchy_beard/patchy_beard.clothing",
+    "models/citizen_clothes/jumper/cardigan/cardigan_dirty.clothing",
+    "models/citizen_clothes/trousers/trackiebottoms/trackie_bottoms.clothing",
+    "models/citizen_clothes/shoes/crocs_and_socks/clogs_and_socks.clothing",
+    "models/citizen_clothes/gloves/fingerless_gloves/fingerless_gloves.clothing"
+  ],
+  "IsDefault": false,
+  "__version": 0,
+  "CanLockpick": false,
+  "__references": []
+}

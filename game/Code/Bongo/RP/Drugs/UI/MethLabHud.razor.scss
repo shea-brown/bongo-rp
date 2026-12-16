@@ -1,0 +1,205 @@
+// bongo: the meth lab's heat gauge, under the crosshair (Drugs/MethLab.cs). Same tokens as FoodHud and RpHud: Poppins,
+// see-through frosted glass, 12px corners. The root stays transparent (a PanelComponent's root always paints).
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+$good: #6ff0b0;
+$hot: #ff6b5a;
+$cold: #7fb2ff;
+$cook: #9fd8ff;
+$fire: #ffa03a;
+$crystal: #8fd0ff;
+
+MethLabHud {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;
+    font-family: Poppins;
+    color: $text;
+
+    .glass {
+        background-color: rgba(16, 20, 28, 0.54);
+        backdrop-filter: blur(22px);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.28);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+    }
+
+    // above the crosshair: under it, the use prompt ("E Cooking meth") sat on top of it (2026-12-14)
+    .lab {
+        margin-top: 300px; // at 1080p (UI is scaled to it): about 28% down the screen
+        width: 300px;
+        flex-direction: column;
+        gap: 6px;
+        padding: 10px 14px;
+        border-radius: 12px;
+
+        &.hot { border: 1px solid rgba(255, 107, 90, 0.7); }
+        &.fire { border: 1px solid rgba(255, 160, 58, 0.9); background-color: rgba(60, 20, 10, 0.6); }
+        &.done { border: 1px solid rgba(159, 216, 255, 0.6); }
+    }
+
+    .head {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+
+        i {
+            font-size: 18px;
+            color: $cook;
+        }
+
+        .title {
+            flex-grow: 1;
+            font-size: 14px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .temp {
+            font-size: 20px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
+    }
+
+    .hot .head .temp, .hot .head i { color: $hot; }
+    .cold .head .temp { color: $cold; }
+    .good .head .temp { color: $good; }
+    .fire .head .temp, .fire .head i, .fire .head .title { color: $fire; }
+
+    // the thermometer: the band in green, a white tick for now
+    .thermo {
+        position: relative;
+        height: 12px;
+        border-radius: 99px;
+        background-color: rgba(255, 255, 255, 0.12);
+
+        .band {
+            position: absolute;
+            top: 0px;
+            bottom: 0px;
+            border-radius: 99px;
+            background-color: rgba(111, 240, 176, 0.45);
+        }
+
+        .mark {
+            position: absolute;
+            top: -3px;
+            bottom: -3px;
+            width: 4px;
+            margin-left: -2px;
+            border-radius: 2px;
+            background-color: #ffffff;
+            box-shadow: 0px 0px 6px rgba(0, 0, 0, 0.6);
+        }
+    }
+
+    .row {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        height: 16px;
+
+        // the label and the number keep their width; only the bar flexes (a filling bar squeezed "Danger" onto a
+        // second line, 2026-12-14)
+        .key {
+            width: 52px;
+            flex-shrink: 0;
+            white-space: nowrap;
+            font-size: 12px;
+            color: $dim;
+        }
+
+        .bar {
+            flex-grow: 1;
+            flex-shrink: 1;
+            min-width: 0px;
+            height: 6px;
+            border-radius: 99px;
+            background-color: rgba(255, 255, 255, 0.14);
+            overflow: hidden;
+
+            .fill {
+                height: 100%;
+                border-radius: 99px;
+
+                &.cook { background-color: $cook; }
+                &.danger { background-color: $hot; }
+                &.chill { background-color: $cold; }
+            }
+        }
+
+        .num {
+            width: 38px;
+            flex-shrink: 0;
+            white-space: nowrap;
+            font-size: 12px;
+            font-weight: 600;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+    }
+
+    // the flask's tilt (pouring): where it pours in green, where it spills in red
+    .thermo.tilt {
+        .zone {
+            position: absolute;
+            top: 0px;
+            bottom: 0px;
+            border-radius: 99px;
+
+            &.pour { background-color: rgba(111, 240, 176, 0.45); }
+            &.spill { background-color: rgba(255, 107, 90, 0.5); }
+            &.hold { background-color: rgba(255, 196, 90, 0.45); }
+            &.good { background-color: rgba(111, 240, 176, 0.5); }
+        }
+    }
+
+    .row .bar .fill.crack { background-color: $crystal; }
+
+    // the three supplies while loading
+    .supply {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        height: 18px;
+
+        i {
+            font-size: 15px;
+            color: $dim;
+        }
+
+        .name {
+            flex-grow: 1;
+            font-size: 12.5px;
+        }
+
+        .num {
+            font-size: 12px;
+            font-weight: 600;
+            color: $dim;
+            font-variant-numeric: tabular-nums;
+        }
+
+        &.in i, &.in .num { color: $good; }
+        &.have i { color: $text; }
+        &.missing .name, &.missing .num, &.missing i { color: $hot; }
+    }
+
+    .step .head i { color: $crystal; }
+    .step .head .temp { color: $crystal; font-size: 16px; }
+
+    .status {
+        font-size: 12.5px;
+        color: $dim;
+    }
+
+    .hot .status { color: $hot; }
+    .fire .status { color: $fire; font-weight: 700; }
+}

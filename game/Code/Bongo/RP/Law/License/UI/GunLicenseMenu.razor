@@ -1,0 +1,188 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: the town hall clerk's menu (docs/crime-launch-plan.md, "Built: D"; GunLicenseOffice), opened by pressing the
+    clerk (GunLicenseNpc). The motor pool menu's look and classes: your license and the time left, the fee and the
+    length, and Apply (or Renew). Walking away closes it. The root stays transparent (a PanelComponent's root always
+    paints).
+*@
+
+<root class="@(IsOpen ? "open" : "")">
+    @if ( IsOpen && Data is { } data )
+    {
+        <div class="office">
+            <div class="head">
+                <i>badge</i>
+                <div class="who">
+                    <label class="title">City licensing</label>
+                    <label class="sub">Town hall</label>
+                </div>
+                <div class="grow"></div>
+                <div class="close" @onclick="@Close"><i>close</i></div>
+            </div>
+
+            <div class="status @(data.HasGunLicense ? "green" : "")">
+                <i>@(data.HasGunLicense ? "verified" : "gpp_maybe")</i>
+                <div class="info">
+                    <label class="name">@(data.HasGunLicense ? "Gun license: valid" : "No gun license")</label>
+                    <label class="sub">@StatusText</label>
+                </div>
+                @if ( data.HasGunLicense )
+                {
+                    <label class="time">@GunLicenseOffice.Clock( data.GunLicenseSecondsLeft )</label>
+                }
+            </div>
+
+            <div class="row">
+                <div class="info">
+                    <label class="name">@(data.HasGunLicense ? "Renew your gun license" : "Gun license")</label>
+                    <label class="sub">@OfferText</label>
+                </div>
+                <div class="btn @(Blocker is null ? "" : "off")" @onclick="@Buy"><label>@ButtonText</label></div>
+            </div>
+
+            @if ( !string.IsNullOrEmpty( _status ) )
+            {
+                <label class="status-text">@_status</label>
+            }
+
+            <label class="note">@Note</label>
+
+            <div class="foot">
+                <label class="key">Esc</label>
+                <label>to close</label>
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    /// <summary>Walking further than this from the clerk closes the menu (the host accepts up to GunLicenseOffice.UseReach).</summary>
+    const float CloseDistance = 220f;
+
+    public static GunLicenseMenu Current { get; private set; }
+
+    public bool IsOpen { get; private set; }
+
+    Vector3 _clerkAt;
+    string _status;
+
+    PlayerData Data => PlayerData.All.FirstOrDefault( x => x.IsValid() && x.IsMe );
+    Player LocalPlayer => Player.FindLocalPlayer();
+
+    int Fee => Math.Max( 0, GunLicenseOffice.Fee );
+
+    string StatusText
+    {
+        get
+        {
+            var data = Data;
+            if ( !data.IsValid() ) return "";
+            if ( GunLicenseOffice.IsExempt( data ) ) return "Your job's weapons are issued: you don't need one.";
+            return data.HasGunLicense
+                ? "You may carry firearms. Police can check it when they search you."
+                : "Carrying a gun without one: police can seize it, and you're wanted.";
+        }
+    }
+
+    string OfferText => Data is { HasGunLicense: true }
+        ? $"{MoneyFormatter.Format( Fee )} in cash: back to the full {GunLicenseOffice.Minutes:0} minutes."
+        : $"{MoneyFormatter.Format( Fee )} in cash, valid for {GunLicenseOffice.Minutes:0} minutes of play.";
+
+    string ButtonText => Data is { HasGunLicense: true } ? $"Renew {MoneyFormatter.Format( Fee )}" : $"Apply {MoneyFormatter.Format( Fee )}";
+
+    /// <summary>What the client can tell before asking; the host checks again (and knows about a revocation).</summary>
+    string Blocker
+    {
+        get
+        {
+            var data = Data;
+            if ( !data.IsValid() ) return "";
+            if ( GunLicenseOffice.IsExempt( data ) ) return "Government jobs don't need a license.";
+            if ( data.IsJailed ) return "Not from jail.";
+            if ( GunLicenseOffice.RefuseWanted && data.IsWanted ) return "The clerk won't license someone who's wanted.";
+            if ( !data.CanAfford( Fee ) ) return $"You need {MoneyFormatter.Format( Fee )} in cash.";
+            return null;
+        }
+    }
+
+    string Note => $"The fee goes to the city treasury. A license is for carrying: guns are still bought from a gun dealer. The Police Chief or the Mayor can revoke it.";
+
+    public void Open( Vector3 clerkAt )
+    {
+        if ( !Data.IsValid() ) return;
+
+        _clerkAt = clerkAt;
+        _status = null;
+        IsOpen = true;
+        StateHasChanged();
+    }
+
+    public void Close()
+    {
+        if ( !IsOpen ) return;
+
+        IsOpen = false;
+        StateHasChanged();
+    }
+
+    void Buy()
+    {
+        var blocker = Blocker;
+        if ( blocker is not null )
+        {
+            _status = blocker;
+            return;
+        }
+
+        var player = LocalPlayer;
+        if ( !player.IsValid() ) return;
+
+        player.RequestBuyGunLicense();
+        _status = null;
+        Sound.Play( "sounds/ui/ui.spawn.sound" );
+    }
+
+    protected override void OnEnabled()
+    {
+        base.OnEnabled();
+        Current = this;
+    }
+
+    protected override void OnDisabled()
+    {
+        base.OnDisabled();
+        if ( Current == this ) Current = null;
+    }
+
+    protected override void OnUpdate()
+    {
+        if ( !IsOpen ) return;
+
+        if ( Input.EscapePressed )
+        {
+            Input.EscapePressed = false;
+            Close();
+            return;
+        }
+
+        var player = LocalPlayer;
+        if ( !Data.IsValid() || !player.IsValid() || player.Health <= 0 || player.IsDowned
+            || player.WorldPosition.Distance( _clerkAt ) > CloseDistance )
+        {
+            Close();
+        }
+    }
+
+    protected override int BuildHash()
+    {
+        if ( !IsOpen ) return HashCode.Combine( IsOpen );
+
+        var data = Data;
+        return HashCode.Combine( IsOpen, _status, data?.Money, data?.HasGunLicense, (int)(data?.GunLicenseSecondsLeft ?? 0f), data?.JobDefinitionPath, data?.IsWanted );
+    }
+}

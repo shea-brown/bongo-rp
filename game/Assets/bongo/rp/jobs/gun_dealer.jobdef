@@ -1,0 +1,26 @@
+{
+  "Title": "Gun Dealer",
+  "Description": "Black-market supplier who starts armed enough to protect stock and territory.",
+  "Category": "Commerce",
+  "AccentColor": "0.9882,0.6431,0.2863,1",
+  "Salary": 70,
+  "MaxPlayers": 3,
+  "SlotShare": 0.05,
+  "SlotCap": 6,
+  "Command": "/gundealer",
+  "Order": 60,
+  "StartingItems": [
+    "weapons/crowbar/crowbar.prefab"
+  ],
+  "Clothing": [
+    "models/citizen_clothes/hat/baseball_cap/baseball_cap_black.clothing",
+    "models/citizen_clothes/shirt/tshirt/tshirt.clothing",
+    "models/citizen_clothes/jacket/sleeveless_jacket/sleeveless_jacket.clothing",
+    "models/citizen_clothes/trousers/cargopants/cargo_pants_army.clothing",
+    "models/citizen_clothes/shoes/boots/black_boots.clothing"
+  ],
+  "IsDefault": false,
+  "__version": 0,
+  "CanLockpick": false,
+  "__references": []
+}

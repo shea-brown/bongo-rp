@@ -1,0 +1,11 @@
+Layer0
+{
+	shader "shaders/complex.shader_c"
+
+
+	TextureColor "vehicles/jdm99/textures/Generic_bodymat_dif.jpg"
+	TextureAmbientOcclusion "materials/default/default_ao.tga"
+	TextureNormal "materials/default/default_normal.tga"
+	TextureRoughness "materials/default/default_rough.tga"
+	g_vColorTint "[0.000000 0.449000 0.634000 0.000000]"
+}

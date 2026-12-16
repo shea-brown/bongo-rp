@@ -1,0 +1,170 @@
+// bongo: the city HUD (CityHud.razor). The banner is LawHud's (12px corners, see-through glass, no pulsing),
+// in amber for a lockdown and dark glass for the night curfew; the lottery card is RpHud's job vote card.
+// Tokens match RpHud.razor.scss. The root stays transparent (a PanelComponent's root always paints).
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+$cash: #6ff0b0;
+$red: #ff8a94;
+
+CityHud {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;
+    font-family: Poppins;
+    color: $text;
+
+    .glass {
+        background-color: rgba(16, 20, 28, 0.54);
+        backdrop-filter: blur(22px);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.28);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+    }
+
+    .key {
+        min-width: 24px;
+        height: 24px;
+        padding: 0px 7px;
+        border-radius: 6px;
+        background-color: rgba(255, 255, 255, 0.92);
+        color: #12151b;
+        font-size: 15px;
+        font-weight: 700;
+        justify-content: center;
+        align-items: center;
+        text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+    }
+
+    // ---- lockdown / curfew, top centre (under LawHud's banner when that shows) ----
+    .banner {
+        margin-top: 26px;
+        flex-direction: row;
+        align-items: center;
+        gap: 14px;
+        padding: 8px 18px;
+        border-radius: 12px;
+        overflow: hidden;
+        background-color: rgba(96, 62, 8, 0.6);
+        border: 1px solid rgba(255, 196, 92, 0.5);
+        backdrop-filter: blur(22px);
+        box-shadow: 0px 8px 24px rgba(0, 0, 0, 0.25);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+
+        &.lower {
+            margin-top: 82px;
+        }
+
+        .t {
+            font-size: 17px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .sep {
+            width: 1px;
+            height: 22px;
+            background-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .r {
+            font-size: 15px;
+            white-space: nowrap;
+            color: rgba(255, 240, 220, 0.9);
+        }
+
+        .where {
+            font-size: 14px;
+            font-weight: 600;
+            white-space: nowrap;
+
+            &.out { color: $red; }
+            &.in { color: $cash; }
+        }
+
+        .time {
+            font-size: 18px;
+            font-weight: 700;
+            padding-left: 6px;
+        }
+
+        .drain {
+            position: absolute;
+            left: 0px;
+            bottom: 0px;
+            height: 3px;
+            background-color: #ffc45c;
+        }
+    }
+
+    // ---- the lottery card, top right (the job vote card's place; below it while a vote is up) ----
+    .lottery {
+        position: absolute;
+        right: 38px;
+        top: 26px;
+        width: 380px;
+        flex-direction: column;
+        padding: 12px 16px 13px 16px;
+        border-radius: 14px;
+        overflow: hidden;
+
+        &.lower {
+            top: 196px;
+        }
+
+        .drain {
+            position: absolute;
+            left: 0px;
+            top: 0px;
+            height: 2px;
+            background-color: rgba(255, 255, 255, 0.75);
+        }
+
+        .top {
+            flex-direction: row;
+            justify-content: space-between;
+            align-items: center;
+
+            .title {
+                font-size: 15px;
+                font-weight: 600;
+                color: $dim;
+            }
+
+            .time {
+                font-size: 15px;
+                font-weight: 600;
+            }
+        }
+
+        .question {
+            font-size: 16px;
+            margin: 5px 0px 4px 0px;
+        }
+
+        .pot {
+            font-size: 14.5px;
+            font-weight: 600;
+            color: $cash;
+        }
+
+        .keys {
+            flex-direction: row;
+            gap: 22px;
+            margin-top: 10px;
+            font-size: 14.5px;
+            color: $dim;
+
+            .k {
+                flex-direction: row;
+                align-items: center;
+                gap: 8px;
+            }
+        }
+    }
+}

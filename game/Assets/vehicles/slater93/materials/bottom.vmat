@@ -1,0 +1,10 @@
+Layer0
+{
+	shader "shaders/complex.shader_c"
+
+
+	TextureColor "vehicles/slater93/textures/gt1_Bottom_Dif.jpg"
+	TextureAmbientOcclusion "materials/default/default_ao.tga"
+	TextureNormal "materials/default/default_normal.tga"
+	TextureRoughness "materials/default/default_rough.tga"
+}

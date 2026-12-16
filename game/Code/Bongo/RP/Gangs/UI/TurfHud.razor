@@ -1,0 +1,145 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: the gang turf card (Gangs/GangSystem.cs, docs/jobs-crime-and-trade.md, "Built: gang turf"). Top left, only
+    for a gang member (Red Gangster, Blue Gangster, the Mob Boss with his gang): every capture point with its owner's
+    colour (a small bar in the attacker's colour while someone is taking it), and while you stand in a zone, its capture
+    bar and what's happening ("Taking", "Defending", "Contested"). Outside the zones, a line when you're in a gang's turf.
+    Civic glass like TerrorHud; not built from a mockup we approved. Created by GangSystem on every client, on its own
+    ScreenPanel; the root stays transparent (a PanelComponent's root always paints).
+*@
+
+<root>
+    @if ( ShouldShow )
+    {
+        var gang = MyGang;
+        var states = GangSystem.States.ToList();
+        var zone = Zone;
+        <div class="card glass">
+            <div class="head">
+                <div class="dot" style="background-color: @Hex( Gangs.ColorOf( gang ) )"></div>
+                <label class="t">@(Gangs.NameOf( gang ).ToUpperInvariant()) GANG</label>
+                <label class="count">@($"{states.Count( x => x.OwnerGang == gang )} / {states.Count} turf")</label>
+            </div>
+
+            @foreach ( var state in states )
+            {
+                <div class="row @(state == zone ? "here" : "")">
+                    <div class="dot" style="background-color: @Hex( Gangs.ColorOf( state.OwnerGang ) )"></div>
+                    <label class="name">@Short( state.Title )</label>
+                    @if ( state.UnderAttack || state.Contested )
+                    {
+                        <div class="mini">
+                            <div class="fill" style="width: @Css( state.Progress * 100f )%; background-color: @Hex( Gangs.ColorOf( state.CapturerGang ) )"></div>
+                        </div>
+                    }
+                    else
+                    {
+                        <label class="own">@(state.Owner == 0 ? "-" : Gangs.NameOf( state.OwnerGang ))</label>
+                    }
+                </div>
+            }
+
+            @if ( zone is not null )
+            {
+                <div class="zone @ZoneMode( zone, gang )">
+                    <div class="zhead">
+                        <label class="zt">@ZoneTitle( zone, gang )</label>
+                        @if ( zone.UnderAttack )
+                        {
+                            <label class="zp">@((int)(zone.Progress * 100f))%</label>
+                        }
+                    </div>
+                    @if ( zone.UnderAttack || zone.Capturer != 0 )
+                    {
+                        <div class="bar">
+                            <div class="fill" style="width: @Css( zone.Progress * 100f )%; background-color: @Hex( Gangs.ColorOf( zone.CapturerGang ) )"></div>
+                        </div>
+                    }
+                    <label class="zs">@ZoneStatus( zone, gang )</label>
+                </div>
+            }
+            else if ( Area is { } area )
+            {
+                <label class="area">@($"In {Gangs.NameOf( area.OwnerGang )} turf ({Short( area.Title )})")</label>
+            }
+        </div>
+    }
+</root>
+
+@code
+{
+    PlayerData Data => PlayerData.All.FirstOrDefault( x => x.IsValid() && x.IsMe );
+    Player LocalPlayer => Player.FindLocalPlayer();
+    Gang MyGang => Gangs.GangOf( Data );
+
+    bool Hidden => !LocalPlayer.IsValid() || ((GamePreferences.HiddenHud | LocalPlayer.HiddenHud) & HudElement.Vitals) != 0;
+
+    // Same rule as RpHud: out of the way while the spawn menu is up, but not for the hold-C inspector.
+    bool ShouldShow => !Hidden && MyGang != Gang.None && !Data.IsJailed && GangSystem.States.Any()
+        && !(SpawnMenuHost.IsOpen && SpawnMenuHost.GetActiveMode() is not ContextMenuHost);
+
+    TurfPointState Zone => LocalPlayer.IsValid() ? GangSystem.ZoneAt( LocalPlayer.WorldPosition ) : null;
+    TurfPointState Area => LocalPlayer.IsValid() ? GangSystem.TurfAt( LocalPlayer.WorldPosition ) : null;
+
+    static string Hex( Color color ) => color.Hex;
+    static string Css( float value ) => Math.Clamp( value, 0f, 100f ).ToString( "0.##", System.Globalization.CultureInfo.InvariantCulture );
+
+    /// <summary>"the cinema parking lot" as "Cinema parking lot".</summary>
+    static string Short( string title )
+    {
+        var text = (title ?? "").Trim();
+        if ( text.StartsWith( "the ", StringComparison.OrdinalIgnoreCase ) ) text = text[4..];
+        return text.Length > 0 ? char.ToUpperInvariant( text[0] ) + text[1..] : text;
+    }
+
+    static string ZoneMode( TurfPointState zone, Gang gang ) =>
+        zone.Contested ? "contested"
+        : zone.CapturerGang == gang ? "taking"
+        : zone.OwnerGang == gang && zone.UnderAttack ? "defending"
+        : zone.OwnerGang == gang ? "held"
+        : "taking";
+
+    static string ZoneTitle( TurfPointState zone, Gang gang )
+    {
+        var name = Short( zone.Title );
+        if ( zone.Contested ) return $"Contested: {name}";
+        if ( zone.OwnerGang == gang ) return zone.UnderAttack ? $"Defending {name}" : $"Your turf: {name}";
+        if ( zone.CapturerGang == gang || zone.Capturer == 0 ) return $"Taking {name}";
+        return $"Knocking back {Gangs.NameOf( zone.CapturerGang )} at {name}";
+    }
+
+    static string ZoneStatus( TurfPointState zone, Gang gang )
+    {
+        if ( zone.Contested ) return "Both gangs are in the ring: clear them out to carry on";
+        if ( zone.OwnerGang == gang ) return zone.UnderAttack ? "Stay in the ring to push their bar back" : "Hold it: you'll hear if anyone starts taking it";
+        if ( zone.CapturerGang == gang || zone.Capturer == 0 )
+        {
+            var owner = zone.OwnerGang == Gang.None ? "Nobody holds it yet" : $"{Gangs.NameOf( zone.OwnerGang )} has been told";
+            return $"Stay in the ring. {owner}";
+        }
+        return "Stay in the ring to empty their bar, then it's yours to take";
+    }
+
+    protected override int BuildHash()
+    {
+        if ( !ShouldShow ) return 0;
+
+        var hash = new HashCode();
+        hash.Add( MyGang );
+        hash.Add( Zone );
+        hash.Add( Area );
+        foreach ( var state in GangSystem.States )
+        {
+            hash.Add( state.Title );
+            hash.Add( state.Owner );
+            hash.Add( state.Capturer );
+            hash.Add( state.Contested );
+            hash.Add( (int)(state.Progress * 200f) );
+        }
+        return hash.ToHashCode();
+    }
+}

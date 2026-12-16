@@ -1,0 +1,221 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: police search (docs/crime-launch-plan.md, "Built: D"; PoliceSearch). Two things on one screen panel:
+    - while an officer holds the search tool on someone, a small bar under the crosshair ("Searching Sam...");
+    - when the host sends a report, the search panel: the target's weapons, their gun license, their contraband,
+      and the two seize buttons. The motor pool menu's look (Civic glass, Poppins). Walking away, Esc or the close
+      button closes it. The root stays transparent (a PanelComponent's root always paints).
+*@
+
+<root class="@(IsOpen ? "open" : "")">
+    @if ( FriskTarget is { } frisking && frisking.IsValid() && !IsOpen )
+    {
+        <div class="frisk">
+            <label class="t">@($"Searching {NameOf( frisking )}")</label>
+            <div class="bar"><div class="fill" style="width: @(SearchToolWeapon.LocalProgress * 100f)%"></div></div>
+        </div>
+    }
+
+    @if ( IsOpen && Report is { } r )
+    {
+        <div class="search">
+            <div class="head">
+                <i>@PoliceSearch.Icon</i>
+                <div class="who">
+                    <label class="title">@r.TargetName</label>
+                    <label class="sub">@r.TargetJob</label>
+                </div>
+                @if ( r.TargetWanted )
+                {
+                    <label class="chip red">WANTED</label>
+                }
+                <div class="grow"></div>
+                <div class="close" @onclick="@Close"><i>close</i></div>
+            </div>
+
+            <div class="license @LicenseClass">
+                <i>badge</i>
+                <label class="name">@LicenseTitle</label>
+                <div class="grow"></div>
+                <label class="time">@LicenseTime</label>
+            </div>
+
+            <label class="section">Weapons</label>
+            @if ( r.Weapons.Count == 0 )
+            {
+                <label class="empty">No weapons.</label>
+            }
+            @foreach ( var weapon in r.Weapons )
+            {
+                <div class="row @(weapon.Illegal ? "bad" : "")">
+                    <div class="info">
+                        <label class="name">@weapon.Title</label>
+                        <label class="sub">@weapon.Where</label>
+                    </div>
+                    <label class="tag @TagClass( weapon )">@TagText( weapon )</label>
+                </div>
+            }
+
+            <label class="section">Contraband</label>
+            @if ( r.Contraband.Count == 0 )
+            {
+                <label class="empty">Nothing illegal found.</label>
+            }
+            @foreach ( var item in r.Contraband )
+            {
+                <div class="row @(item.Seizable ? "bad" : "")">
+                    <div class="info">
+                        <label class="name">@(item.Count > 1 ? $"{item.Title} x{item.Count}" : item.Title)</label>
+                        @if ( !string.IsNullOrWhiteSpace( item.Note ) )
+                        {
+                            <label class="sub">@item.Note</label>
+                        }
+                    </div>
+                    <label class="tag @(item.Seizable ? "red" : "dim")">@(item.Seizable ? "Illegal" : "Elsewhere")</label>
+                </div>
+            }
+
+            @foreach ( var note in r.Notes )
+            {
+                <label class="note">@note</label>
+            }
+
+            @if ( !string.IsNullOrEmpty( r.Outcome ) )
+            {
+                <label class="outcome">@r.Outcome</label>
+            }
+
+            <div class="buttons">
+                <div class="btn @(r.IllegalWeaponCount > 0 ? "" : "off")" @onclick="@(() => Seize( PoliceSearch.SeizeKind.Weapons ))">
+                    <label>@(r.IllegalWeaponCount > 0 ? $"Seize unlicensed guns ({r.IllegalWeaponCount})" : "No unlicensed guns")</label>
+                </div>
+                <div class="btn @(r.SeizableContrabandCount > 0 ? "" : "off")" @onclick="@(() => Seize( PoliceSearch.SeizeKind.Contraband ))">
+                    <label>@(r.SeizableContrabandCount > 0 ? $"Seize contraband ({r.SeizableContrabandCount})" : "No contraband")</label>
+                </div>
+            </div>
+
+            <label class="note">@Footnote</label>
+
+            <div class="foot">
+                <label class="key">Esc</label>
+                <label>to close</label>
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    public static SearchPanel Current { get; private set; }
+
+    public bool IsOpen { get; private set; }
+    public SearchReport Report { get; private set; }
+
+    Player FriskTarget => SearchToolWeapon.LocalTarget;
+
+    static string NameOf( Player player ) => player.PlayerData?.DisplayName ?? player.RpName;
+
+    /// <summary>From the host (PlayerData.ReceiveSearchReport): opens the panel with this report.</summary>
+    public static void Show( SearchReport report )
+    {
+        var panel = Current;
+        if ( panel is null || report is null ) return;
+
+        panel.Report = report;
+        panel.IsOpen = true;
+        panel.StateHasChanged();
+        Sound.Play( "sounds/ui/ui.spawn.sound" );
+    }
+
+    public void Close()
+    {
+        if ( !IsOpen ) return;
+
+        IsOpen = false;
+        StateHasChanged();
+    }
+
+    float LicenseLeft => Report is { Licensed: true } r ? MathF.Max( 0f, r.LicenseSecondsLeft - (Time.Now - r.MadeAt) ) : 0f;
+
+    string LicenseClass => Report is not { } r ? "" : !r.LicenseRequired ? "dim" : LicenseLeft > 0f ? "green" : "red";
+
+    string LicenseTitle => Report is not { } r ? "" : !r.LicenseRequired ? "Government: weapons are issued" : LicenseLeft > 0f ? "Gun license: valid" : "No gun license";
+
+    string LicenseTime => Report is { LicenseRequired: true } && LicenseLeft > 0f ? $"{GunLicenseOffice.Clock( LicenseLeft )} left" : "";
+
+    static string TagText( SearchWeaponLine weapon ) =>
+        weapon.Illegal ? "Unlicensed" : !weapon.Firearm ? "Melee" : weapon.Issued ? "Issued" : "Licensed";
+
+    static string TagClass( SearchWeaponLine weapon ) =>
+        weapon.Illegal ? "red" : !weapon.Firearm || weapon.Issued ? "dim" : "green";
+
+    string Footnote => PoliceSearch.WantedOnSeize
+        ? "Seizing destroys it and makes them wanted, if they aren't already. Job gear and starting weapons need no license."
+        : "Seizing destroys it. Job gear and starting weapons need no license.";
+
+    PlayerData TargetData => Report is { } r ? PlayerData.All.FirstOrDefault( x => x.IsValid() && x.GameObject.Id == r.TargetId ) : null;
+
+    void Seize( PoliceSearch.SeizeKind kind )
+    {
+        var r = Report;
+        if ( r is null ) return;
+
+        var count = kind == PoliceSearch.SeizeKind.Weapons ? r.IllegalWeaponCount : r.SeizableContrabandCount;
+        if ( count <= 0 ) return;
+
+        var player = Player.FindLocalPlayer();
+        var target = TargetData;
+        if ( !player.IsValid() || !target.IsValid() ) return;
+
+        player.RequestSearchSeize( target.GameObject, (int)kind );
+        Sound.Play( "sounds/ui/ui.spawn.sound" );
+    }
+
+    protected override void OnEnabled()
+    {
+        base.OnEnabled();
+        Current = this;
+    }
+
+    protected override void OnDisabled()
+    {
+        base.OnDisabled();
+        if ( Current == this ) Current = null;
+    }
+
+    protected override void OnUpdate()
+    {
+        if ( !IsOpen ) return;
+
+        if ( Input.EscapePressed )
+        {
+            Input.EscapePressed = false;
+            Close();
+            return;
+        }
+
+        // walked off, went down, or the target left the server
+        var player = Player.FindLocalPlayer();
+        var target = TargetData;
+        var body = target.IsValid() ? target.Player : null;
+        var self = target.IsValid() && target.IsMe;
+        if ( !player.IsValid() || player.Health <= 0 || player.IsDowned || !target.IsValid()
+            || (!self && (!body.IsValid() || player.WorldPosition.Distance( body.WorldPosition ) > PoliceSearch.Reach + 200f)) )
+        {
+            Close();
+        }
+    }
+
+    protected override int BuildHash()
+    {
+        var frisk = FriskTarget;
+        var friskHash = frisk.IsValid() ? HashCode.Combine( frisk.Id, (int)(SearchToolWeapon.LocalProgress * 50f) ) : 0;
+        if ( !IsOpen ) return HashCode.Combine( IsOpen, friskHash );
+
+        return HashCode.Combine( IsOpen, friskHash, Report, (int)LicenseLeft );
+    }
+}

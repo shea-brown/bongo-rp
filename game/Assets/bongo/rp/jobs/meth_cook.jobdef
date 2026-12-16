@@ -1,0 +1,26 @@
+{
+  "Title": "Meth Cook",
+  "Description": "Cook meth and sell it to the drug buyer. Buy a lab and supplies in the M menu (Shop, Drugs), set up behind a locked door, load a batch and hold E to keep the heat in the band. Too hot and the lab catches fire and explodes. The smoke and the smell draw police: holding meth is illegal and they raid labs. Find the buyer with /dealer.",
+  "Category": "Criminal",
+  "AccentColor": "0.3529,0.7451,0.9804,1",
+  "Salary": 40,
+  "MaxPlayers": 3,
+  "SlotShare": 0.05,
+  "SlotCap": 8,
+  "Command": "/methcook",
+  "Order": 43,
+  "StartingItems": [
+    "weapons/crowbar/crowbar.prefab"
+  ],
+  "Clothing": [
+    "models/citizen_clothes/hat/gasmask/gasmask.clothing",
+    "models/citizen_clothes/shirt/flannel_shirt/flannel_shirt.clothing",
+    "models/citizen_clothes/gloves/rubber_gloves/rubber_gloves_black.clothing",
+    "models/citizen_clothes/trousers/loosejeans/loose_jeans.clothing",
+    "models/citizen_clothes/shoes/boots/black_boots.clothing"
+  ],
+  "IsDefault": false,
+  "__version": 0,
+  "CanLockpick": false,
+  "__references": []
+}

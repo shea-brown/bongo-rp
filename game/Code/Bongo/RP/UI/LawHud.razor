@@ -1,0 +1,77 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: the law HUD, top centre (docs/mockups/civic-v2.html, the WANTED banner: rounded, see-through
+    red glass, no pulsing dot). One of three, in this order:
+    - in jail: "IN JAIL" with the time left and a draining line;
+    - wanted: "WANTED", the reason and the time left;
+    - police (any Government job) with someone wanted: a small "3 wanted" chip.
+    Created by LawSystem on every client, on its own ScreenPanel.
+*@
+
+@if ( !ShouldShow )
+    return;
+
+<root>
+    @if ( Data.IsJailed )
+    {
+        <div class="banner jail">
+            <label class="t">IN JAIL</label>
+            <div class="sep"></div>
+            <label class="r">Released in</label>
+            <label class="time">@Clock( Data.JailSecondsLeft )</label>
+            <div class="drain" style="width: @(Fraction( Data.JailSecondsLeft, Data.JailDuration ) * 100f)%"></div>
+        </div>
+    }
+    else if ( Data.IsWanted )
+    {
+        <div class="banner wanted">
+            <label class="t">WANTED</label>
+            <div class="sep"></div>
+            <label class="r">@Data.WantedReason</label>
+            <label class="time">@Clock( Data.WantedSecondsLeft )</label>
+            <div class="drain" style="width: @(Fraction( Data.WantedSecondsLeft, Data.WantedDuration ) * 100f)%"></div>
+        </div>
+    }
+    else if ( IsPolice && WantedCount > 0 )
+    {
+        <div class="chip">
+            <label class="n">@WantedCount</label>
+            <label>wanted</label>
+        </div>
+    }
+</root>
+
+@code
+{
+    PlayerData Data => PlayerData.All.FirstOrDefault( x => x.IsValid() && x.IsMe );
+
+    bool IsPolice => LawSystem.IsPolice( Data );
+    int WantedCount => PlayerData.All.Count( x => x.IsValid() && x.IsWanted );
+
+    bool HasSomething => Data.IsJailed || Data.IsWanted || (IsPolice && WantedCount > 0);
+
+    // Same rule as RpHud: out of the way while the spawn menu is up, but not for the hold-C inspector.
+    bool ShouldShow => Data.IsValid() && HasSomething && !(SpawnMenuHost.IsOpen && SpawnMenuHost.GetActiveMode() is not ContextMenuHost);
+
+    static float Fraction( float left, float total ) => total <= 0f ? 0f : Math.Clamp( left / total, 0f, 1f );
+
+    /// <summary>"4:12", "0:09".</summary>
+    static string Clock( float seconds )
+    {
+        var whole = Math.Max( 0, (int)MathF.Ceiling( seconds ) );
+        return $"{whole / 60}:{whole % 60:00}";
+    }
+
+    protected override int BuildHash()
+    {
+        if ( !ShouldShow ) return 0;
+
+        var jail = Data.IsJailed ? HashCode.Combine( (int)MathF.Ceiling( Data.JailSecondsLeft ), Data.JailDuration ) : 0;
+        var wanted = Data.IsWanted ? HashCode.Combine( (int)MathF.Ceiling( Data.WantedSecondsLeft ), Data.WantedDuration, Data.WantedReason ) : 0;
+        return HashCode.Combine( jail, wanted, IsPolice, WantedCount );
+    }
+}

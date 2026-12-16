@@ -1,0 +1,826 @@
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Bongo.RP.UI
+@inherits PanelComponent
+@*
+    bongo: the I screen (docs/inventory-and-phone.md, "Built: core slice"; look from docs/mockups/inventory.html
+    view 1, Civic v2 glass). Left: cash and ammo. Middle: the hotbar (Sandbox's buckets, live weapons) over the
+    24 pockets. Right: the hovered or selected item. Drag between hotbar buckets to rearrange (remembered on the
+    server), between hotbar and pockets to stow or take out, out of the window to drop. Double-click moves an
+    item between hotbar and pockets. Right-click opens a small menu of what the item can do (eat or drink, equip, put
+    away, drop, give to the player you're looking at). Every change is a host request; the host answers with a snapshot.
+    The root stays transparent (a PanelComponent's root always paints); the shade is an inner element.
+*@
+<root class="@(IsOpen ? "open" : "")">
+    @if ( IsOpen && Data.IsValid() )
+    {
+        <div class="shade" @onmousedown=@((PanelEvent e) => PressOutsideMenu( e )) @onmouseup=@((PanelEvent e) => FinishDrag( e ))></div>
+        <div class="win" @ref="Window" @onmousedown=@((PanelEvent e) => PressOutsideMenu( e )) @onmouseup=@((PanelEvent e) => FinishDrag( e ))>
+            <div class="side">
+                <label class="h2">Inventory</label>
+                <div class="cashbox">
+                    <label class="lbl">Cash</label>
+                    <label class="amt">@MoneyFormatter.Format( Data.Money )</label>
+                    <label class="small">Drop or give it from the hold-C wheel</label>
+                </div>
+                <div class="section">
+                    <label class="lbl">Ammo</label>
+                    @{ var ammo = AmmoRows(); }
+                    @if ( ammo.Count == 0 )
+                    {
+                        <label class="none">None carried</label>
+                    }
+                    @foreach ( var row in ammo )
+                    {
+                        <div class="am @(row.Count == 0 ? "zero" : "")">
+                            <div class="am-top">
+                                <label class="am-name">@row.Title</label>
+                                <label class="am-count">@row.Count</label>
+                            </div>
+                            <label class="am-guns">@row.Guns</label>
+                        </div>
+                    }
+                </div>
+                <div class="foot">
+                    <label class="key">I</label>
+                    <label>or</label>
+                    <label class="key">Esc</label>
+                    <label>to close</label>
+                </div>
+            </div>
+
+            <div class="mid">
+                <div class="head">
+                    <label class="lbl">Hotbar</label>
+                    <label class="link" @onclick=@ResetLayout>Reset layout</label>
+                </div>
+                <div class="hotbar">
+                    @for ( var b = 0; b < SlotCount; b++ )
+                    {
+                        var bucket = b;
+                        var items = Bucket( bucket );
+                        <div class="bk bucket-slot bk@(bucket) @(items.Count >= 3 ? "dense" : "") @(IsDropTarget( "bucket", bucket ) ? "target" : "")">
+                            <label class="n">@(bucket + 1)</label>
+                            @foreach ( var weapon in items )
+                            {
+                                var w = weapon;
+                                var stock = IsStock( w );
+                                <div class="it @(w == LocalInventory?.ActiveWeapon ? "held" : "") @(IsSelectedWeapon( w ) ? "sel" : "") @(DragWeapon == w && IsDragging ? "ghost" : "")"
+                                     @onmousedown=@((PanelEvent e) => BeginHotbarDrag( w, e ))
+                                     @ondoubleclick=@(() => Stow( w, -1 ))
+                                     @onmouseenter=@(() => HoverWeapon( w ))
+                                     @onmouseleave=@ClearHover>
+                                    <ItemThumb class="thumb" Path=@ThumbOf( w ) />
+                                    <label class="nm">@ItemCatalog.NameOf( w )</label>
+                                    @if ( w.UsesPrimaryClip )
+                                    {
+                                        <label class="cnt">@w.Clip1</label>
+                                    }
+                                    @if ( stock )
+                                    {
+                                        <label class="lk">job</label>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+                <label class="laynote">Drag to rearrange. Your layout is saved on the server and comes back after death, rejoining and job changes.</label>
+
+                <div class="head">
+                    <label class="lbl">Pockets</label>
+                    <label class="count">@Data.OwnPocketCount / @PlayerData.PocketSlots</label>
+                </div>
+                <div class="grid">
+                    @for ( var i = 0; i < PlayerData.PocketSlots; i++ )
+                    {
+                        var slot = i;
+                        var pocket = Data.GetOwnPocket( slot );
+                        <div class="sl pocket-slot pi@(slot) @(pocket is null ? "empty" : "") @(IsSelectedPocket( slot ) ? "sel" : "") @(pocket?.Contraband == true ? "hot" : "") @(IsDropTarget( "pocket", slot ) ? "target" : "") @(DragPocket == slot && IsDragging ? "ghost" : "")"
+                             @onmousedown=@((PanelEvent e) => BeginPocketDrag( slot, e ))
+                             @ondoubleclick=@(() => UsePocket( slot ))
+                             @onmouseenter=@(() => HoverPocket( slot ))
+                             @onmouseleave=@ClearHover>
+                            @if ( pocket is not null )
+                            {
+                                <ItemThumb class="thumb" Path=@ItemCatalog.Get( pocket.Id )?.Thumb />
+                                <label class="t">@ItemCatalog.TitleOf( pocket.Id )</label>
+                                @if ( pocket.Count > 1 )
+                                {
+                                    <label class="c">@pocket.Count</label>
+                                }
+                                else if ( pocket.Clip1 >= 0 )
+                                {
+                                    <label class="c clip">@pocket.Clip1</label>
+                                }
+                                @if ( pocket.Contraband )
+                                {
+                                    <label class="tagc">@(IsIllegal( pocket ) ? "Illegal" : "Stolen")</label>
+                                }
+                            }
+                        </div>
+                    }
+                </div>
+                @if ( HasContraband )
+                {
+                    <label class="warnline">Stolen and illegal items drop when you die. Police seize them.</label>
+                }
+            </div>
+
+            <div class="detail">
+                @if ( DetailWeapon.IsValid() )
+                {
+                    var w = DetailWeapon;
+                    var stock = IsStock( w );
+                    <div class="big"><ItemThumb class="thumb" Path=@ThumbOf( w ) /></div>
+                    <label class="h3">@ItemCatalog.NameOf( w )</label>
+                    <label class="sub">Hotbar, key @(w.Slot + 1)@(w == LocalInventory?.ActiveWeapon ? ", in your hands" : "")</label>
+                    <div class="dl">
+                        @if ( w.UsesPrimaryClip )
+                        {
+                            <div class="dr"><label class="dt">Clip</label><label class="dd">@w.Clip1 / @w.PrimaryClipSize</label></div>
+                        }
+                        @if ( w.UsesAmmo && w.PrimaryAmmoType is not null )
+                        {
+                            <div class="dr"><label class="dt">Ammo</label><label class="dd">@AmmoTitle( w.PrimaryAmmoType ), @w.Ammo1 in reserve</label></div>
+                        }
+                        <div class="dr"><label class="dt">On death</label><label class="dd">@(stock ? "Job gear: you get it back when you respawn" : "Dropped where you die")</label></div>
+                    </div>
+                    <div class="acts">
+                        @if ( stock )
+                        {
+                            <label class="note">Job gear stays on your hotbar.</label>
+                        }
+                        else
+                        {
+                            <div class="btn" @onclick=@(() => Stow( w, -1 ))><label>Put in pockets</label></div>
+                            <div class="btn" @onclick=@(() => DropWeapon( w ))><label>Drop</label></div>
+                        }
+                    </div>
+                }
+                else if ( DetailPocket is { } p )
+                {
+                    var definition = ItemCatalog.Get( p.Id );
+                    var slot = p.Slot;
+                    <div class="big"><ItemThumb class="thumb" Path=@definition?.Thumb /></div>
+                    <label class="h3">@ItemCatalog.TitleOf( p.Id )</label>
+                    <label class="sub">Pockets@(p.Count > 1 ? $", {p.Count} of them" : "")</label>
+                    <div class="dl">
+                        @if ( definition?.UsesClips == true )
+                        {
+                            <div class="dr"><label class="dt">Clip</label><label class="dd">@(p.Clip1 >= 0 ? p.Clip1 : definition.ClipMaxSize) / @definition.ClipMaxSize</label></div>
+                        }
+                        @if ( definition?.AmmoType is not null )
+                        {
+                            <div class="dr"><label class="dt">Ammo</label><label class="dd">@AmmoTitle( definition.AmmoType ), @AmmoCount( definition.AmmoType ) in reserve</label></div>
+                        }
+                        @* bongo food (Food/): what it heals and a Consume button *@
+                        @if ( FoodCatalog.Get( p.Id ) is { } food )
+                        {
+                            <div class="dr"><label class="dt">Heals</label><label class="dd">@food.Heal@(food.HealSeconds > 0 ? $" over {food.HealSeconds:0} s" : " at once")</label></div>
+                            @if ( food.RegenHeal > 0 )
+                            {
+                                <div class="dr"><label class="dt">Then</label><label class="dd">@food.RegenHeal more over @FoodCatalog.DurationText( food.RegenSeconds )</label></div>
+                            }
+                            <div class="dr"><label class="dt">Takes</label><label class="dd">@food.EatSeconds.ToString( "0.#" ) s</label></div>
+                        }
+                        <div class="dr"><label class="dt">On death</label><label class="dd">@(p.Contraband ? (IsIllegal( p ) ? "Illegal: dropped where you die" : "Stolen: dropped where you die") : "Safe: pockets aren't lost")</label></div>
+                    </div>
+                    <div class="acts">
+                        @if ( definition?.Kind == ItemKind.Weapon )
+                        {
+                            <div class="btn" @onclick=@(() => TakeOut( slot, -1 ))><label>Take out</label></div>
+                            <div class="btn" @onclick=@(() => DropPocket( slot ))><label>Drop</label></div>
+                        }
+                        else
+                        {
+                            @if ( FoodCatalog.Get( p.Id ) is { } edible )
+                            {
+                                <div class="btn" @onclick=@(() => UsePocket( slot ))><label>@(edible.Drink ? "Drink" : "Eat")</label></div>
+                            }
+                            <div class="btn" @onclick=@(() => DropPocket( slot ))><label>Drop</label></div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <label class="h3 quiet">@(LocalPlayer.IsValid() ? "Pick an item" : "You're dead")</label>
+                    <label class="para">Guns on your hotbar are what you risk: they drop where you die. Guns in your pockets are your stock: they stay with you through death and between sessions.</label>
+                }
+                <label class="tip">Right-click an item for what it can do. Drag between hotbar slots to rearrange, into the pockets to put a gun away, out of the window to drop it. Double-click moves a gun between the two, or eats and drinks food.</label>
+            </div>
+        </div>
+
+        @if ( _menu is not null )
+        {
+            <div class="ctx" style="left: @(Px( _menu.At.x ))px; top: @(Px( _menu.At.y ))px;">
+                <label class="ctx-title">@_menu.Title</label>
+                @foreach ( var entry in _menu.Entries )
+                {
+                    var run = entry;
+                    <div class="ctx-row @(run.Run is null ? "off" : "") @(run.Danger ? "danger" : "")" @onclick=@(() => RunMenu( run ))>
+                        <i>@run.Icon</i>
+                        <label>@run.Label</label>
+                    </div>
+                }
+            </div>
+        }
+
+        @if ( IsDragging )
+        {
+            <div class="ghostdrag" @ref="Ghost">
+                <ItemThumb class="thumb" Path=@DragThumb />
+                <label>@DragTitle</label>
+            </div>
+        }
+    }
+</root>
+
+@code
+{
+    public static RpInventoryScreen Current { get; private set; }
+
+    public bool IsOpen { get; private set; }
+
+    Panel Window { get; set; }
+    Panel Ghost { get; set; }
+
+    PlayerData Data => PlayerData.All.FirstOrDefault( x => x.IsValid() && x.IsMe );
+    Player LocalPlayer => Player.FindLocalPlayer();
+    PlayerInventory LocalInventory => LocalPlayer?.GetComponent<PlayerInventory>();
+
+    int SlotCount => Math.Clamp( LocalInventory?.MaxSlots ?? RpInventorySlots.Slots, 0, 9 );
+
+    List<BaseCombatWeapon> Bucket( int slot ) => LocalInventory?.Weapons.Where( x => x.IsValid() && x.Slot == slot ).ToList() ?? new();
+
+    bool IsStock( BaseCombatWeapon weapon ) => InventoryRules.IsStock( LocalPlayer, weapon );
+
+    static string ThumbOf( BaseCombatWeapon weapon ) => ItemCatalog.Get( ItemCatalog.IdOf( weapon ) )?.Thumb;
+
+    /// <summary>Drugs (Drugs/DrugCatalog.cs): illegal by kind, tagged Illegal rather than Stolen.</summary>
+    static bool IsIllegal( PocketItem pocket ) => ItemCatalog.Get( pocket?.Id )?.Illegal == true;
+
+    bool HasContraband
+    {
+        get
+        {
+            for ( var i = 0; i < PlayerData.PocketSlots; i++ )
+                if ( Data?.GetOwnPocket( i )?.Contraband == true ) return true;
+
+            return false;
+        }
+    }
+
+    // ---- selection and hover ----
+
+    BaseCombatWeapon _selectedWeapon;
+    int _selectedPocket = -1;
+    BaseCombatWeapon _hoverWeapon;
+    int _hoverPocket = -1;
+
+    bool IsSelectedWeapon( BaseCombatWeapon w ) => w.IsValid() && w == _selectedWeapon;
+    bool IsSelectedPocket( int slot ) => _selectedPocket == slot && Data?.GetOwnPocket( slot ) is not null;
+
+    void HoverWeapon( BaseCombatWeapon w ) { _hoverWeapon = w; _hoverPocket = -1; }
+    void HoverPocket( int slot ) { _hoverPocket = slot; _hoverWeapon = null; }
+    void ClearHover() { _hoverWeapon = null; _hoverPocket = -1; }
+
+    void Select( BaseCombatWeapon w ) { _selectedWeapon = w; _selectedPocket = -1; }
+    void Select( int slot ) { _selectedPocket = slot; _selectedWeapon = null; }
+
+    /// <summary>The detail panel shows what's under the cursor, else what was clicked.</summary>
+    BaseCombatWeapon DetailWeapon
+    {
+        get
+        {
+            if ( IsDragging ) return DragWeapon.IsValid() ? DragWeapon : null;
+            if ( _hoverWeapon.IsValid() && _hoverWeapon.Inventory == LocalInventory ) return _hoverWeapon;
+            if ( _hoverPocket >= 0 && Data?.GetOwnPocket( _hoverPocket ) is not null ) return null;
+            return _selectedWeapon.IsValid() && _selectedWeapon.Inventory == LocalInventory ? _selectedWeapon : null;
+        }
+    }
+
+    PocketItem DetailPocket
+    {
+        get
+        {
+            if ( IsDragging ) return DragPocket >= 0 ? Data?.GetOwnPocket( DragPocket ) : null;
+            if ( _hoverPocket >= 0 && Data?.GetOwnPocket( _hoverPocket ) is { } hovered ) return hovered;
+            if ( _hoverWeapon.IsValid() ) return null;
+            return _selectedPocket >= 0 ? Data?.GetOwnPocket( _selectedPocket ) : null;
+        }
+    }
+
+    // ---- dragging ----
+    // Our own drag, not Sandbox's DragHandler (that one spawns its payload when dropped on the world). The drop
+    // target is found by hit-testing the tiles under the cursor on release, so it doesn't depend on which panel
+    // gets the hover events while the button is held.
+
+    BaseCombatWeapon DragWeapon;
+    int DragPocket = -1;
+    Vector2 _dragFrom;
+    bool _pressed;
+    bool IsDragging;
+    (string Kind, int Index) _dropTarget = ("", -1);
+
+    const float DragThreshold = 6f;
+
+    string DragThumb => DragWeapon.IsValid() ? ThumbOf( DragWeapon ) : ItemCatalog.Get( Data?.GetOwnPocket( DragPocket )?.Id )?.Thumb;
+    string DragTitle => DragWeapon.IsValid() ? ItemCatalog.NameOf( DragWeapon ) : ItemCatalog.TitleOf( Data?.GetOwnPocket( DragPocket )?.Id );
+
+    bool IsDropTarget( string kind, int index ) => IsDragging && _dropTarget.Kind == kind && _dropTarget.Index == index;
+
+    static bool IsLeft( PanelEvent e ) => e is not MousePanelEvent mouse || mouse.MouseButton == MouseButtons.Left;
+
+    static bool IsRight( PanelEvent e ) => e is MousePanelEvent mouse && mouse.MouseButton == MouseButtons.Right;
+
+    void BeginHotbarDrag( BaseCombatWeapon w, PanelEvent e )
+    {
+        if ( IsRight( e ) && w.IsValid() )
+        {
+            OpenWeaponMenu( w );
+            return;
+        }
+
+        if ( !IsLeft( e ) || !w.IsValid() ) return;
+
+        CancelDrag();
+        DragWeapon = w;
+        _pressed = true;
+        _dragFrom = Mouse.Position;
+    }
+
+    void BeginPocketDrag( int slot, PanelEvent e )
+    {
+        if ( IsRight( e ) && Data?.GetOwnPocket( slot ) is not null )
+        {
+            OpenPocketMenu( slot );
+            return;
+        }
+
+        if ( !IsLeft( e ) || Data?.GetOwnPocket( slot ) is null ) return;
+
+        CancelDrag();
+        DragPocket = slot;
+        _pressed = true;
+        _dragFrom = Mouse.Position;
+    }
+
+    void CancelDrag()
+    {
+        DragWeapon = null;
+        DragPocket = -1;
+        _pressed = false;
+        IsDragging = false;
+        _dropTarget = ("", -1);
+    }
+
+    // Release can reach us more than once (the element's handler, then the root as it bubbles up); the first
+    // one finishes the drag and clears _pressed.
+    protected override void OnMouseUp( MousePanelEvent e )
+    {
+        base.OnMouseUp( e );
+        FinishDrag( e );
+    }
+
+    void FinishDrag( PanelEvent e )
+    {
+        if ( !IsLeft( e ) || !_pressed ) return;
+
+        if ( !IsDragging )
+        {
+            // a click: select what was pressed
+            if ( DragWeapon.IsValid() ) Select( DragWeapon );
+            else if ( DragPocket >= 0 ) Select( DragPocket );
+
+            CancelDrag();
+            return;
+        }
+
+        var target = HitTest( Mouse.Position );
+        var weapon = DragWeapon;
+        var pocket = DragPocket;
+        CancelDrag();
+
+        if ( weapon.IsValid() )
+        {
+            switch ( target.Kind )
+            {
+                case "bucket" when target.Index != weapon.Slot: Data?.RequestMoveToBucket( weapon, target.Index ); break;
+                case "pocket": Stow( weapon, target.Index ); break;
+                case "outside": DropWeapon( weapon ); break;
+            }
+
+            Select( weapon );
+        }
+        else if ( pocket >= 0 )
+        {
+            switch ( target.Kind )
+            {
+                case "pocket" when target.Index != pocket: Data?.RequestMovePocket( pocket, target.Index ); Select( target.Index ); break;
+                case "bucket": TakeOut( pocket, target.Index ); break;
+                case "outside": DropPocket( pocket ); break;
+            }
+        }
+    }
+
+    /// <summary>What's under a screen position: a bucket, a pocket, the world outside the window, or nothing.</summary>
+    (string Kind, int Index) HitTest( Vector2 position )
+    {
+        if ( !Window.IsValid() ) return ("", -1);
+        if ( !Window.IsInside( position ) ) return ("outside", -1);
+
+        foreach ( var panel in Window.Descendants )
+        {
+            if ( panel.HasClass( "pocket-slot" ) && panel.IsInside( position ) )
+                return ("pocket", IndexFromClass( panel, "pi", PlayerData.PocketSlots ));
+
+            if ( panel.HasClass( "bucket-slot" ) && panel.IsInside( position ) )
+                return ("bucket", IndexFromClass( panel, "bk", SlotCount ));
+        }
+
+        return ("", -1);
+    }
+
+    static int IndexFromClass( Panel panel, string prefix, int count )
+    {
+        for ( var i = 0; i < count; i++ )
+            if ( panel.HasClass( $"{prefix}{i}" ) ) return i;
+
+        return -1;
+    }
+
+    // ---- the right-click menu ----
+    // Built when it opens: what applies to the item, and the player you were looking at when you pressed I (Give).
+    // Each entry re-checks that the item is still where it was before it sends anything.
+
+    sealed record MenuEntry( string Label, string Icon, Action Run, bool Danger = false );
+
+    sealed class ItemMenu
+    {
+        public string Title;
+        public Vector2 At;
+        public List<MenuEntry> Entries = new();
+    }
+
+    ItemMenu _menu;
+
+    const float MenuWidth = 230f;
+    const float MenuRowHeight = 36f;
+
+    /// <summary>Screen pixels to the panel's own (1080p) pixels, for an absolutely placed element.</summary>
+    string Px( float screen ) => (screen * Panel.ScaleFromScreen).ToString( "0", System.Globalization.CultureInfo.InvariantCulture );
+
+    void CloseMenu() => _menu = null;
+
+    void PressOutsideMenu( PanelEvent e )
+    {
+        // a right press on a tile opens a menu and bubbles up here: leave that one open
+        if ( IsLeft( e ) ) CloseMenu();
+    }
+
+    void RunMenu( MenuEntry entry )
+    {
+        if ( entry.Run is null ) return;
+
+        CloseMenu();
+        entry.Run();
+    }
+
+    /// <summary>The player you're looking at (the view doesn't move while the screen is open), or null.</summary>
+    Player GiveTarget()
+    {
+        var target = LocalPlayer?.LookedAtPlayer();
+        return target.IsValid() && target != LocalPlayer && target.Network.Owner is not null && target.Health > 0 ? target : null;
+    }
+
+    void ShowMenu( string title, List<MenuEntry> entries )
+    {
+        if ( entries.Count == 0 ) return;
+
+        CancelDrag();
+
+        // keep it on the screen: flip left of the cursor or up when it would run off
+        var mouse = Mouse.Position;
+        var scale = Panel.ScaleFromScreen;
+        var width = MenuWidth / scale;
+        var height = (MenuRowHeight * entries.Count + 44f) / scale;
+        var at = mouse + new Vector2( 4f, 4f );
+        if ( at.x + width > Screen.Width ) at.x = mouse.x - width - 4f;
+        if ( at.y + height > Screen.Height ) at.y = MathF.Max( 0f, Screen.Height - height - 4f );
+
+        _menu = new ItemMenu { Title = title, At = at, Entries = entries };
+    }
+
+    void OpenPocketMenu( int slot )
+    {
+        var pocket = Data?.GetOwnPocket( slot );
+        if ( pocket is null ) return;
+
+        Select( slot );
+
+        var id = pocket.Id;
+        var count = pocket.Count;
+        var entries = new List<MenuEntry>();
+
+        // still the same item in that slot? (a snapshot can land while the menu is open)
+        bool Same() => string.Equals( Data?.GetOwnPocket( slot )?.Id, id, StringComparison.OrdinalIgnoreCase );
+
+        if ( FoodCatalog.Get( id ) is { } food )
+            entries.Add( new( food.Drink ? "Drink" : "Eat", food.Drink ? "local_drink" : "restaurant", () => { if ( Same() ) Data?.RequestEatPocket( slot ); } ) );
+
+        if ( ItemCatalog.IsWeapon( id ) )
+            entries.Add( new( "Equip", "back_hand", () => { if ( Same() ) TakeOut( slot, -1 ); } ) );
+
+        if ( GiveTarget() is { } target )
+        {
+            var to = target.Network.Owner.Id;
+            var name = target.RpName;
+            entries.Add( new( $"Give to {name}", "redeem", () => { if ( Same() ) Data?.RequestGivePocket( slot, 1, to ); } ) );
+            if ( count > 1 )
+                entries.Add( new( $"Give all {count} to {name}", "redeem", () => { if ( Same() ) Data?.RequestGivePocket( slot, count, to ); } ) );
+        }
+
+        if ( count > 1 )
+        {
+            entries.Add( new( "Drop one", "file_download", () => { if ( Same() ) Data?.RequestDropItems( slot, 1 ); } ) );
+            entries.Add( new( $"Drop all {count}", "file_download", () => { if ( Same() ) Data?.RequestDropItems( slot, count ); }, true ) );
+        }
+        else
+        {
+            entries.Add( new( "Drop", "file_download", () => { if ( Same() ) DropPocket( slot ); }, true ) );
+        }
+
+        ShowMenu( ItemCatalog.TitleOf( id ), entries );
+    }
+
+    void OpenWeaponMenu( BaseCombatWeapon w )
+    {
+        if ( !w.IsValid() ) return;
+
+        Select( w );
+
+        var entries = new List<MenuEntry>();
+        if ( IsStock( w ) )
+        {
+            entries.Add( new( "Job gear: stays on your hotbar", "lock", null ) );
+        }
+        else
+        {
+            entries.Add( new( "Put in pockets", "inventory_2", () => Stow( w, -1 ) ) );
+
+            if ( GiveTarget() is { } target )
+            {
+                var to = target.Network.Owner.Id;
+                entries.Add( new( $"Give to {target.RpName}", "redeem", () => { if ( w.IsValid() ) Data?.RequestGiveHotbar( w, to ); } ) );
+            }
+
+            entries.Add( new( "Drop", "file_download", () => DropWeapon( w ), true ) );
+        }
+
+        ShowMenu( ItemCatalog.NameOf( w ), entries );
+    }
+
+    // ---- requests (the host checks everything and answers with a snapshot) ----
+
+    void Stow( BaseCombatWeapon w, int pocketSlot )
+    {
+        if ( !w.IsValid() ) return;
+
+        if ( IsStock( w ) )
+        {
+            Notices.AddNotice( "block", Color.Red, "Job gear stays on your hotbar.", 3 );
+            return;
+        }
+
+        Data?.RequestStowWeapon( w, pocketSlot );
+    }
+
+    void TakeOut( int slot, int bucket )
+    {
+        if ( Data?.GetOwnPocket( slot ) is null ) return;
+        Data.RequestTakeOut( slot, bucket );
+    }
+
+    /// <summary>Double-click on a pocket: food is consumed (Food/), anything else goes to the hotbar.</summary>
+    void UsePocket( int slot )
+    {
+        var pocket = Data?.GetOwnPocket( slot );
+        if ( pocket is null ) return;
+
+        if ( FoodCatalog.IsFood( pocket.Id ) )
+        {
+            Data.RequestEatPocket( slot );
+            return;
+        }
+
+        TakeOut( slot, -1 );
+    }
+
+    void DropWeapon( BaseCombatWeapon w )
+    {
+        if ( !w.IsValid() ) return;
+
+        if ( IsStock( w ) )
+        {
+            Notices.AddNotice( "block", Color.Red, "Job gear can't be dropped.", 3 );
+            return;
+        }
+
+        Data?.RequestDropHotbar( w );
+    }
+
+    void DropPocket( int slot )
+    {
+        if ( Data?.GetOwnPocket( slot ) is null ) return;
+        Data.RequestDropPocket( slot );
+    }
+
+    void ResetLayout() => Data?.RequestResetHotbarLayout();
+
+    // ---- ammo ----
+
+    record struct AmmoRow( string Title, int Count, string Guns );
+
+    static string AmmoTitle( BaseAmmoResource type ) => string.IsNullOrWhiteSpace( type?.Title ) ? type?.ResourceName ?? "" : type.Title;
+
+    int AmmoCount( BaseAmmoResource type ) => type is null ? 0 : LocalInventory?.GetAmmo( type ) ?? 0;
+
+    /// <summary>One line per ammo type you carry or have a gun for, with the guns that use it.</summary>
+    List<AmmoRow> AmmoRows()
+    {
+        var rows = new List<AmmoRow>();
+        var inventory = LocalInventory;
+        if ( !inventory.IsValid() ) return rows;
+
+        var guns = new Dictionary<BaseAmmoResource, List<string>>();
+
+        void Note( BaseAmmoResource type, string gun )
+        {
+            if ( type is null ) return;
+            if ( !guns.TryGetValue( type, out var list ) ) guns[type] = list = new();
+            if ( gun is not null && !list.Contains( gun ) ) list.Add( gun );
+        }
+
+        foreach ( var weapon in inventory.Weapons )
+        {
+            if ( !weapon.UsesAmmo ) continue;
+            Note( weapon.PrimaryAmmoType, ItemCatalog.NameOf( weapon ) );
+            Note( weapon.SecondaryAmmoType, ItemCatalog.NameOf( weapon ) );
+        }
+
+        for ( var i = 0; i < PlayerData.PocketSlots; i++ )
+        {
+            var definition = ItemCatalog.Get( Data?.GetOwnPocket( i )?.Id );
+            if ( definition is null ) continue;
+            Note( definition.AmmoType, definition.Title );
+            Note( definition.SecondaryAmmoType, definition.Title );
+        }
+
+        foreach ( var type in ResourceLibrary.GetAll<BaseAmmoResource>() )
+        {
+            if ( type is not null && inventory.GetAmmo( type ) > 0 )
+                Note( type, null );
+        }
+
+        foreach ( var (type, list) in guns )
+        {
+            var count = inventory.GetAmmo( type );
+            rows.Add( new AmmoRow( AmmoTitle( type ), count, list.Count > 0 ? string.Join( ", ", list ) : "No gun for it" ) );
+        }
+
+        return rows.OrderByDescending( x => x.Count ).ThenBy( x => x.Title ).ToList();
+    }
+
+    // ---- open, close, update ----
+
+    RealTimeSince _sinceRequest;
+
+    protected override void OnStart()
+    {
+        Current = this;
+    }
+
+    protected override void OnDestroy()
+    {
+        if ( Current == this ) Current = null;
+    }
+
+    protected override void OnUpdate()
+    {
+        // the "Inventory" action (I by default) is in ProjectSettings/Input.config, so players can rebind it
+        if ( InputFocus.Current is not TextEntry && Input.Pressed( "Inventory" ) )
+            Toggle();
+
+        if ( !IsOpen ) return;
+
+        if ( Input.EscapePressed )
+        {
+            Input.EscapePressed = false;
+            if ( _menu is not null ) CloseMenu();
+            else Close();
+            return;
+        }
+
+        var data = Data;
+        if ( !data.IsValid() )
+        {
+            Close();
+            return;
+        }
+
+        // ask again if the first answer hasn't come (the data object can arrive before it takes RPCs)
+        if ( !data.HasInventorySnapshot && _sinceRequest > 2f )
+        {
+            _sinceRequest = 0;
+            data.RequestInventorySnapshot();
+        }
+
+        UpdateDrag();
+    }
+
+    void UpdateDrag()
+    {
+        if ( !_pressed ) return;
+
+        var mouse = Mouse.Position;
+
+        if ( !IsDragging && mouse.Distance( _dragFrom ) > DragThreshold )
+        {
+            // the thing being dragged went away (taken by the host, weapon removed)
+            var gone = DragWeapon is not null ? !DragWeapon.IsValid() : Data?.GetOwnPocket( DragPocket ) is null;
+            if ( gone )
+            {
+                CancelDrag();
+                return;
+            }
+
+            IsDragging = true;
+        }
+
+        if ( !IsDragging ) return;
+
+        _dropTarget = HitTest( mouse );
+
+        if ( Ghost.IsValid() )
+        {
+            Ghost.Style.Left = Length.Pixels( mouse.x * Panel.ScaleFromScreen - 39 );
+            Ghost.Style.Top = Length.Pixels( mouse.y * Panel.ScaleFromScreen - 32 );
+        }
+    }
+
+    public void Toggle()
+    {
+        if ( IsOpen ) Close();
+        else Open();
+    }
+
+    public void Open()
+    {
+        var data = Data;
+        if ( !data.IsValid() ) return;
+
+        // one full-screen window at a time
+        if ( RpMenu.Current is { IsOpen: true } menu )
+            menu.Close();
+
+        IsOpen = true;
+        CancelDrag();
+        ClearHover();
+        CloseMenu();
+        _sinceRequest = 0;
+        data.RequestInventorySnapshot();
+        StateHasChanged();
+    }
+
+    public void Close()
+    {
+        IsOpen = false;
+        CancelDrag();
+        ClearHover();
+        CloseMenu();
+        StateHasChanged();
+    }
+
+    [ConCmd( "rp_inventory", Help = "Open or close the inventory (I)." )]
+    static void ToggleCommand() => Current?.Toggle();
+
+    protected override int BuildHash()
+    {
+        var data = Data;
+        if ( !IsOpen || !data.IsValid() ) return HashCode.Combine( IsOpen );
+
+        var inventory = LocalInventory;
+        var hotbar = 0;
+        if ( inventory.IsValid() )
+        {
+            foreach ( var weapon in inventory.Weapons )
+                hotbar = HashCode.Combine( hotbar, weapon, weapon.Slot, weapon.Clip1, weapon.Ammo1 );
+
+            hotbar = HashCode.Combine( hotbar, inventory.ActiveWeapon, inventory.MaxSlots );
+        }
+
+        var view = HashCode.Combine( _selectedWeapon, _selectedPocket, _hoverWeapon, _hoverPocket, IsDragging, _dropTarget, _menu );
+        return HashCode.Combine( data.InventoryVersion, data.Money, data.JobDefinitionPath, hotbar, view, LocalPlayer );
+    }
+}

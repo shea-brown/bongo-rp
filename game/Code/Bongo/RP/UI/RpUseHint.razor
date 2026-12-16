@@ -1,0 +1,77 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: Civic use prompt ("E  Buy Door / hold to buy for $150"), from docs/mockups/civic-v2.html.
+    Reads the same Player.InteractionHint Sandbox's painted prompt used; theirs is hidden by RpHudVisibility.
+*@
+
+<root>
+    @if ( Hint is { } hint )
+    {
+        <div class="use glass">
+            <label class="key">@KeyLabel</label>
+            <div class="text">
+                <label class="title">@Localize( hint.Title )</label>
+                @if ( !string.IsNullOrWhiteSpace( hint.Description ) )
+                {
+                    <label class="description">@Localize( hint.Description )</label>
+                }
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    Player LocalPlayer => Player.FindLocalPlayer();
+
+    bool Allowed => LocalPlayer.IsValid()
+        && ((GamePreferences.HiddenHud | LocalPlayer.HiddenHud) & HudElement.InteractionHints) == 0
+        && !(SpawnMenuHost.IsOpen && SpawnMenuHost.GetActiveMode() is not ContextMenuHost)
+        && !ScreenOpen;
+
+    /// <summary>
+    /// One of our full screens is up (most opened with the use key itself): the prompt for what you're
+    /// still looking at would sit on top of it (2026-12-10: "E Radio" over the radio panel). The
+    /// phone isn't here: you walk around with it up.
+    /// </summary>
+    static bool ScreenOpen =>
+        Bongo.Media.UI.MediaPanel.Current is { IsOpen: true }
+        || Bongo.Media.UI.TvPanel.Current is { IsOpen: true }
+        || Bongo.Media.UI.MediaBrowser.Current is { IsOpen: true }
+        || AtmPanel.IsAtmOpen
+        || ShopPanel.Current is { IsOpen: true }
+        || CookPanel.Current is { IsOpen: true }
+        || DealerMenu.Current is { IsOpen: true }
+        || RpInventoryScreen.Current is { IsOpen: true }
+        || RpMenu.Current is { IsOpen: true }
+        || RpNamePrompt.Current is { IsOpen: true }
+        || Bongo.Building.UI.KeypadPanel.Current is { IsOpen: true }
+        // added 2026-12-14 (the prompt over the license clerk's menu, "the same issue as many other of the UIs")
+        || GunLicenseMenu.Current is { IsOpen: true }
+        || MotorPoolMenu.Current is { IsOpen: true }
+        || PrinterPanel.Current is { IsOpen: true }
+        || SearchPanel.Current is { IsOpen: true }
+        || ShelfPanel.Current is { IsOpen: true }
+        || Bongo.Vehicles.CarRadioPicker.Current is { IsOpen: true };
+
+    // holding a fuel nozzle, the prompt is the nozzle's (FuelNozzle.UseHintFor): use doesn't open the car door in your hand
+    Component.IPressable.Tooltip? Hint => Allowed ? FuelNozzle.UseHintFor( LocalPlayer.InteractionHint ) : null;
+
+    string KeyLabel
+    {
+        get
+        {
+            var action = LocalPlayer?.Controller?.UseButton;
+            if ( string.IsNullOrEmpty( action ) ) return "E";
+            return (Input.GetButtonOrigin( action ) ?? action).ToUpperInvariant();
+        }
+    }
+
+    static string Localize( string text ) => !string.IsNullOrEmpty( text ) && text.StartsWith( '#' ) ? Game.Language.GetPhrase( text[1..] ) : text ?? "";
+
+    protected override int BuildHash() => Hint is { } hint ? HashCode.Combine( hint.Title, hint.Description, KeyLabel ) : 0;
+}

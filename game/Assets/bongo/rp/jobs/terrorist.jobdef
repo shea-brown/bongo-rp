@@ -1,0 +1,27 @@
+{
+  "Title": "Terrorist",
+  "Description": "Plan an attack on the city. One attack is allowed every so often; the police will come for you.",
+  "Category": "Criminal",
+  "AccentColor": "0.7,0.16,0.16,1",
+  "Salary": 45,
+  "MaxPlayers": 1,
+  "SlotShare": 0,
+  "SlotCap": 2,
+  "RequiresVote": false,
+  "Command": "/terrorist",
+  "Order": 48,
+  "StartingItems": [],
+  "UseOwnerAvatarAppearance": false,
+  "PreserveOwnerAvatarAppearance": true,
+  "Clothing": [
+    "models/citizen_clothes/hat/balaclava/balaclava.clothing",
+    "models/citizen_clothes/jacket/brown_leather_jacket/black_leather_jacket.clothing",
+    "models/citizen_clothes/trousers/jeans/jeans_black.clothing",
+    "models/citizen_clothes/shoes/boots/black_boots.clothing",
+    "models/citizen_clothes/gloves/rubber_gloves/rubber_gloves_black.clothing"
+  ],
+  "IsDefault": false,
+  "__version": 0,
+  "CanLockpick": false,
+  "__references": []
+}

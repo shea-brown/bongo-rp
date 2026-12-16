@@ -1,0 +1,12 @@
+Layer0
+{
+	shader "shaders/complex.shader_c"
+
+	F_METALNESS_TEXTURE 1
+
+	TextureColor "vehicles/duke69/textures/UCB_Interiors_2_Dif.jpg"
+	TextureAmbientOcclusion "materials/default/default_ao.tga"
+	TextureNormal "materials/default/default_normal.tga"
+	TextureRoughness "vehicles/duke69/textures/UCB_Interiors_2_Rough.jpg"
+	TextureMetalness "vehicles/duke69/textures/UCB_Interiors_2_Met.jpg"
+}

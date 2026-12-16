@@ -1,0 +1,12 @@
+{
+  "Prefab": {
+    "Path": "vehicles/slater93/slater93.prefab"
+  },
+  "Title": "Slater MK1 '93",
+  "Description": "A boxy '93 four-by-four on big tyres.",
+  "Category": "Vehicle",
+  "IncludeCode": false,
+  "Developer": false,
+  "__references": [],
+  "__version": 0
+}

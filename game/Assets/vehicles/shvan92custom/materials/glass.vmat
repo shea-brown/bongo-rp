@@ -1,0 +1,13 @@
+Layer0
+{
+	shader "shaders/complex.shader_c"
+
+	F_TRANSLUCENT 1
+
+	TextureColor "vehicles/shvan92custom/textures/UCB_Lights_and_Glass_Dif.jpg"
+	TextureAmbientOcclusion "materials/default/default_ao.tga"
+	TextureNormal "materials/default/default_normal.tga"
+	TextureRoughness "materials/default/default_rough.tga"
+	TextureTranslucency "vehicles/shvan92custom/textures/UCB_Lights_and_Glass_Dif.jpg"
+	g_flOpacityScale "0.35"
+}

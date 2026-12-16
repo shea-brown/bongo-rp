@@ -1,0 +1,211 @@
+// bongo: the hold-C wheel (docs/mockups/civic-v2.html view 4). Same tokens as RpHud.
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+$faint: rgba(236, 241, 248, 0.42);
+$cash: #6ff0b0;
+
+RpContextWheel {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    font-family: Poppins;
+    color: $text;
+
+    &.typing {
+        pointer-events: all;
+    }
+
+    .glass {
+        background-color: rgba(16, 20, 28, 0.54);
+        backdrop-filter: blur(22px);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.28);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+    }
+
+    // the ring: 8 masked sectors around a glass middle; scales up from 80% as it opens ("scale up")
+    .wheel {
+        position: absolute;
+        left: 770px;
+        top: 600px;
+        width: 380px;
+        height: 380px;
+        opacity: 0;
+        transform: scale( 0.8 );
+        transition: all 0.14s ease-out;
+        pointer-events: none;
+
+        &.open {
+            opacity: 1;
+            transform: scale( 1 );
+            pointer-events: all;
+        }
+    }
+
+    .sector {
+        position: absolute;
+        left: 0px;
+        top: 0px;
+        width: 100%;
+        height: 100%;
+        mask-size: 100% 100%;
+        mask-repeat: no-repeat;
+        mask-mode: alpha;
+        background-color: rgba(16, 20, 28, 0.54);
+        // no backdrop-filter here: combined with the mask it renders the sector solid black
+        transition: background-color 0.08s ease-out;
+
+        &.item {
+            background-color: rgba(16, 20, 28, 0.54);
+        }
+
+        &.hover {
+            background-color: rgba(255, 255, 255, 0.88);
+        }
+
+        &.off {
+            background-color: rgba(16, 20, 28, 0.42);
+        }
+
+        &.empty {
+            background-color: rgba(0, 0, 0, 0.66);
+        }
+    }
+
+    // not ".label": s&box gives every Label that class, so it would hit all the text
+    .petal {
+        position: absolute;
+        width: 96px;
+        height: 64px;
+        margin-left: -48px;
+        margin-top: -32px;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        pointer-events: none;
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+
+        i {
+            font-size: 24px;
+        }
+
+        label {
+            font-size: 12.5px;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        &.hover {
+            color: #11141a;
+            text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+        }
+
+        &.off {
+            color: $faint;
+        }
+    }
+
+    .mid {
+        position: absolute;
+        left: 126px;
+        top: 126px;
+        width: 128px;
+        height: 128px;
+        border-radius: 64px;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 10px;
+        pointer-events: none;
+        background-color: rgba(16, 20, 28, 0.62);
+        backdrop-filter: blur(22px);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+
+        .title {
+            font-size: 15px;
+            font-weight: 700;
+        }
+
+        .hint {
+            font-size: 11.5px;
+            color: $dim;
+        }
+    }
+
+    .amount {
+        position: absolute;
+        left: 1190px;
+        top: 640px;
+        width: 270px;
+        flex-direction: column;
+        gap: 10px;
+        padding: 14px 16px;
+        border-radius: 16px;
+        pointer-events: all;
+
+        .title {
+            font-size: 17px;
+            font-weight: 700;
+        }
+
+        .field {
+            font-family: Poppins;
+            font-size: 20px;
+            font-weight: 600;
+            color: $text;
+            padding: 8px 12px;
+            border-radius: 10px;
+            background-color: rgba(0, 0, 0, 0.28);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .quick {
+            flex-direction: row;
+            gap: 8px;
+
+            .q {
+                flex-grow: 1;
+                justify-content: center;
+                padding: 7px 0px;
+                border-radius: 8px;
+                background-color: rgba(255, 255, 255, 0.08);
+                font-size: 14px;
+                font-weight: 600;
+                cursor: pointer;
+
+                &:hover {
+                    background-color: rgba(255, 255, 255, 0.18);
+                }
+            }
+        }
+
+        .buttons {
+            flex-direction: row;
+            gap: 8px;
+        }
+
+        .btn {
+            flex-grow: 1;
+            justify-content: center;
+            padding: 9px 0px;
+            border-radius: 10px;
+            background-color: rgba(255, 255, 255, 0.1);
+            font-size: 14px;
+            font-weight: 650;
+            cursor: pointer;
+
+            &.go {
+                background-color: $cash;
+                color: #11141a;
+                text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+            }
+        }
+    }
+}

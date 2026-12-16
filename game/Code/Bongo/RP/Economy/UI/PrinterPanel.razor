@@ -1,0 +1,328 @@
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Bongo.RP.UI
+@inherits PanelComponent
+
+@*
+    bongo: a money printer's (or a printer rack's) panel (docs/jobs-crime-and-trade.md, "Built: printer upgrades and
+    racks"). The owner's E on a printer or rack opens it. A rack lists its slots (pick one) with Collect all and Rack
+    nearby printers; the picked printer shows what it prints, its heat and where the heat settles, Collect, the power
+    switch, Put in rack / Take out, and its four upgrades with the next level's price. Same look as the shelf panel
+    (ShelfPanel.razor.scss tokens). Walking away closes it. The root stays transparent (a PanelComponent's root always
+    paints).
+*@
+
+<root class="@(IsOpen ? "open" : "")">
+    @if ( IsOpen && Data.IsValid() && (_printer.IsValid() || _rack.IsValid()) )
+    {
+        var printer = Selected;
+
+        <div class="printer">
+            <div class="head">
+                <i>@(_rack.IsValid() ? "dns" : "print")</i>
+                <div class="titles">
+                    <label class="title">@Title</label>
+                    <label class="sub">@Subtitle</label>
+                </div>
+                <div class="grow"></div>
+                <div class="cash">
+                    <label class="cap">Cash</label>
+                    <label class="amt">@MoneyFormatter.Format( Data.Money )</label>
+                </div>
+                <div class="close" @onclick="@Close"><i>close</i></div>
+            </div>
+
+            <div class="lines">
+                @if ( _rack.IsValid() )
+                {
+                    <label class="section">Slots</label>
+                    @for ( var i = _rack.Slots - 1; i >= 0; i-- )
+                    {
+                        var slot = i;
+                        var inSlot = _rack.PrinterAt( slot );
+                        <div class="line @(slot == _slot ? "selected" : "") @(inSlot.IsValid() ? "" : "empty")" @onclick="@(() => SelectSlot( slot ))">
+                            <div class="heatdot @HeatClass( inSlot )"></div>
+                            <div class="text">
+                                <label class="name">@(inSlot.IsValid() ? inSlot.Title : "Empty slot")</label>
+                                <label class="desc">@(inSlot.IsValid() ? inSlot.StatusLine() : "Let a printer of yours go against the rack, or Rack nearby printers")</label>
+                            </div>
+                            @if ( inSlot.IsValid() )
+                            {
+                                <label class="price">@MoneyFormatter.Format( inSlot.StoredMoney )</label>
+                            }
+                        </div>
+                    }
+
+                    var loose = _rack.LoosePrintersNear( Connection.Local, PrinterRules.RackReach ).Count();
+                    <div class="row">
+                        <div class="btn @(_rack.TotalStored > 0 ? "" : "off")" @onclick="@CollectAll"><label>Collect all @MoneyFormatter.Format( _rack.TotalStored )</label></div>
+                        <div class="btn ghost @(loose > 0 && !_rack.IsFull ? "" : "off")" @onclick="@RackNearby"><label>Rack nearby printers (@loose)</label></div>
+                    </div>
+                }
+
+                @if ( printer.IsValid() )
+                {
+                    var heat = Math.Clamp( printer.Heat, 0f, 100f );
+                    var settle = printer.SettleHeat;
+
+                    @if ( _rack.IsValid() )
+                    {
+                        <label class="section">@printer.Title</label>
+                    }
+
+                    <label class="stat">Prints @MoneyFormatter.Format( printer.PrintAmount ) every @printer.Interval.ToString( "0.#" ) s (@MoneyFormatter.Format( (int)MathF.Round( printer.PerMinute ) ) a minute), holds @MoneyFormatter.Format( printer.MaxStored ).@(printer.IsRacked ? " In a rack: shared fans and a print bonus." : "")</label>
+
+                    <div class="heat">
+                        <div class="bar"><div class="fill @HeatClass( printer )" style="width: @(heat.ToString( "0" ))%"></div></div>
+                        <label class="heatline @HeatClass( printer )">@HeatText( printer, heat, settle )</label>
+                    </div>
+
+                    <div class="row">
+                        <div class="btn @(printer.StoredMoney > 0 && !printer.OnFire ? "" : "off")" @onclick="@(() => Collect( printer ))"><label>Collect @MoneyFormatter.Format( printer.StoredMoney )</label></div>
+                        <div class="btn ghost @(printer.OnFire ? "off" : "")" @onclick="@(() => TogglePower( printer ))"><label>@(printer.Paused ? "Switch on" : "Switch off")</label></div>
+                        @if ( printer.IsRacked )
+                        {
+                            <div class="btn ghost" @onclick="@(() => TakeOut( printer ))"><label>Take out of rack</label></div>
+                        }
+                        else if ( PrinterRules.MaxRacks > 0 )
+                        {
+                            var rackNear = PrinterRack.FindFor( Connection.Local, printer.WorldPosition, PrinterRules.RackReach, needsSpace: true );
+                            <div class="btn ghost @(rackNear.IsValid() && !printer.OnFire ? "" : "off")" @onclick="@(() => RackIn( printer ))"><label>Put in rack</label></div>
+                        }
+                    </div>
+
+                    <label class="section">Upgrades</label>
+                    @foreach ( var upgrade in PrinterRules.All )
+                    {
+                        var kind = upgrade;
+                        var max = PrinterRules.MaxLevel( kind );
+                        if ( max <= 0 ) continue;
+
+                        var level = printer.Level( kind );
+                        var top = level >= max;
+                        var price = PrinterRules.PriceOf( kind, level + 1 );
+                        <div class="line upgrade">
+                            <i class="uicon">@PrinterRules.IconOf( kind )</i>
+                            <div class="text">
+                                <label class="name">@PrinterRules.TitleOf( kind )@(max > 1 ? $" {level}/{max}" : top ? " fitted" : "")</label>
+                                <label class="desc">@PrinterRules.EffectOf( kind )</label>
+                            </div>
+                            @if ( top )
+                            {
+                                <label class="done">@(max > 1 ? "Max" : "Fitted")</label>
+                            }
+                            else
+                            {
+                                <label class="price">@MoneyFormatter.Format( price )</label>
+                                <div class="btn @(Data.CanAfford( price ) && !printer.OnFire ? "" : "off")" @onclick="@(() => Buy( printer, kind ))"><label>Buy</label></div>
+                            }
+                        </div>
+                    }
+                }
+                else if ( _rack.IsValid() )
+                {
+                    <label class="none">Pick a slot with a printer to see its heat and upgrades.</label>
+                }
+            </div>
+
+            <div class="foot">
+                <label class="note">Printers get hot while they print: overclock needs cooling, or they smoke, then burn with their cash. Switched off or full, they cool. Police can seize them; thieves can empty a rack.</label>
+                <div class="closer">
+                    <label class="key">Esc</label>
+                    <label class="to-close">to close</label>
+                </div>
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    public static PrinterPanel Current { get; private set; }
+
+    public bool IsOpen { get; private set; }
+
+    MoneyPrinter _printer;
+    PrinterRack _rack;
+    int _slot = -1;
+
+    PlayerData Data => PlayerData.All.FirstOrDefault( x => x.IsValid() && x.IsMe );
+    Player LocalPlayer => Player.FindLocalPlayer();
+
+    /// <summary>The printer the details are about: the one opened, or the picked rack slot's.</summary>
+    MoneyPrinter Selected => _rack.IsValid() ? (_slot >= 0 ? _rack.PrinterAt( _slot ) : null) : _printer;
+
+    GameObject Target => _rack.IsValid() ? _rack.GameObject : _printer.IsValid() ? _printer.GameObject : null;
+
+    string Title => _rack.IsValid() ? $"Printer rack ({_rack.Count}/{_rack.Slots})" : _printer.IsValid() ? _printer.Title : "Printer";
+
+    string Subtitle
+    {
+        get
+        {
+            var printer = Selected;
+            if ( printer.IsValid() && printer.OnFire ) return $"ON FIRE: gone in {(int)MathF.Ceiling( printer.FireLeft )} s";
+            if ( _rack.IsValid() ) return $"{MoneyFormatter.Format( _rack.TotalStored )} inside · +{PrinterRules.RackCooling:0}% cooling, +{PrinterRules.RackPrintBonus:0}% speed";
+            if ( printer.IsValid() ) return printer.Paused ? "Switched off" : printer.IsFull ? "Full: collect it to print again" : "Printing";
+            return "";
+        }
+    }
+
+    static string HeatClass( MoneyPrinter printer ) => !printer.IsValid() ? "nodot"
+        : printer.OnFire ? "fire"
+        : printer.Heat >= PrinterRules.SmokeAt ? "hot"
+        : printer.Heat >= PrinterRules.SmokeAt - 20f ? "warm"
+        : "cool";
+
+    static string HeatText( MoneyPrinter printer, float heat, float settle )
+    {
+        if ( printer.OnFire ) return "ON FIRE";
+
+        var now = $"Heat {heat:0}% ({PrinterRules.HeatWord( heat, false )})";
+        if ( PrinterRules.HeatRate <= 0f ) return "No heat on this server";
+        if ( printer.Paused || printer.IsFull ) return $"{now}, cooling down";
+        if ( settle >= 100f ) return $"{now}. It will catch fire: add Cooling, a rack, or switch it off";
+        if ( settle >= PrinterRules.SmokeAt ) return $"{now}, settles at {settle:0}%: it will smoke";
+        return $"{now}, settles at {settle:0}%";
+    }
+
+    /// <summary>Opens on one printer.</summary>
+    public void OpenPrinter( MoneyPrinter printer )
+    {
+        if ( !Data.IsValid() || !printer.IsValid() ) return;
+        CloseOthers();
+
+        _printer = printer;
+        _rack = null;
+        _slot = -1;
+        IsOpen = true;
+        StateHasChanged();
+    }
+
+    /// <summary>Opens on a rack, with a slot picked (-1 picks the first printer).</summary>
+    public void OpenRack( PrinterRack rack, int slot )
+    {
+        if ( !Data.IsValid() || !rack.IsValid() ) return;
+        CloseOthers();
+
+        _rack = rack;
+        _printer = null;
+        _slot = slot >= 0 && rack.PrinterAt( slot ).IsValid() ? slot : rack.Printers.OrderBy( x => x.RackSlot ).FirstOrDefault()?.RackSlot ?? -1;
+        IsOpen = true;
+        StateHasChanged();
+    }
+
+    static void CloseOthers()
+    {
+        // one window at a time
+        if ( ShopPanel.Current is { IsOpen: true } shop ) shop.Close();
+        if ( ShelfPanel.Current is { IsOpen: true } shelf ) shelf.Close();
+    }
+
+    public void Close()
+    {
+        if ( !IsOpen ) return;
+
+        IsOpen = false;
+        _printer = null;
+        _rack = null;
+        StateHasChanged();
+    }
+
+    void SelectSlot( int slot )
+    {
+        _slot = slot;
+    }
+
+    void Collect( MoneyPrinter printer )
+    {
+        if ( !printer.IsValid() || printer.StoredMoney <= 0 ) return;
+        printer.RequestCollect();
+    }
+
+    void TogglePower( MoneyPrinter printer )
+    {
+        if ( !printer.IsValid() ) return;
+        printer.RequestPower( printer.Paused );
+        Sound.Play( "sounds/ui/ui.spawn.sound" );
+    }
+
+    void RackIn( MoneyPrinter printer )
+    {
+        if ( !printer.IsValid() ) return;
+        printer.RequestRackIn();
+    }
+
+    void TakeOut( MoneyPrinter printer )
+    {
+        if ( !printer.IsValid() ) return;
+        if ( _rack.IsValid() ) _rack.RequestTakeOut( printer.RackSlot );
+        else printer.RequestRackOut();
+    }
+
+    void Buy( MoneyPrinter printer, PrinterUpgrade upgrade )
+    {
+        if ( !printer.IsValid() ) return;
+        printer.RequestUpgrade( upgrade );
+    }
+
+    void CollectAll()
+    {
+        if ( _rack.IsValid() ) _rack.RequestCollectAll();
+    }
+
+    void RackNearby()
+    {
+        if ( _rack.IsValid() ) _rack.RequestRackNearby();
+    }
+
+    protected override void OnEnabled()
+    {
+        base.OnEnabled();
+        Current = this;
+    }
+
+    protected override void OnDisabled()
+    {
+        base.OnDisabled();
+        if ( Current == this ) Current = null;
+    }
+
+    protected override void OnUpdate()
+    {
+        if ( !IsOpen ) return;
+
+        if ( Input.EscapePressed )
+        {
+            Input.EscapePressed = false;
+            Close();
+            return;
+        }
+
+        var player = LocalPlayer;
+        var target = Target;
+        if ( !Data.IsValid() || !player.IsValid() || player.Health <= 0 || player.IsDowned || !target.IsValid()
+            || player.WorldPosition.Distance( target.WorldPosition ) > PrinterRules.UseReach + 80f )
+            Close();
+    }
+
+    protected override int BuildHash()
+    {
+        if ( !IsOpen || !Data.IsValid() ) return HashCode.Combine( IsOpen );
+
+        var hash = HashCode.Combine( IsOpen, Data.Money, _slot, _rack.IsValid() ? _rack.Count : -1 );
+        var printers = _rack.IsValid() ? _rack.Printers : _printer.IsValid() ? new[] { _printer } : Enumerable.Empty<MoneyPrinter>();
+        foreach ( var p in printers )
+        {
+            hash = HashCode.Combine( hash, p.Id, p.StoredMoney, (int)p.Heat, p.OnFire, (int)p.FireLeft, p.Paused, p.RackSlot );
+            hash = HashCode.Combine( hash, p.CoolingLevel, p.OverclockLevel, p.CapacityLevel, p.Silenced );
+        }
+
+        if ( _rack.IsValid() )
+            hash = HashCode.Combine( hash, _rack.LoosePrintersNear( Connection.Local, PrinterRules.RackReach ).Count() );
+        else if ( _printer.IsValid() )
+            hash = HashCode.Combine( hash, PrinterRack.FindFor( Connection.Local, _printer.WorldPosition, PrinterRules.RackReach, true )?.Id ?? Guid.Empty );
+
+        return hash;
+    }
+}

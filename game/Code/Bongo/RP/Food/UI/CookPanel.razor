@@ -1,0 +1,783 @@
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Bongo.RP.UI
+@inherits PanelComponent
+
+@*
+    bongo: the cook panel (docs/jobs-cook-and-shops.md, "The mini-game"; "Built: first slice"; "Built: kitchen
+    mini-game"). Opened at the taco place's stove or your own cooking station. The menu: dishes you can cook with the
+    supplies in reach, the warmer, the city's orders and your takings. Cooking is a small 2D kitchen (
+    2026-12-10: "kind of like a little bit of a UI kind of mini game for you to play"): a ticket pinned on the left
+    (one dish, or a city order's dishes at once), and on the right the stations the ticket needs, all live at once:
+    the grill and the fryer up top, the drinks fountain beside them, the build board below. The game is
+    CookKitchen; the kitchen's code here is CookPanel.Kitchen.cs. Walking away cancels the dishes not done yet and
+    nothing is used for them. The root stays transparent.
+*@
+
+<root class="@(IsOpen ? "open" : "")">
+    @if ( IsOpen && Data.IsValid() && _station.IsValid() )
+    {
+        <div class="cook @(_kitchen is not null ? "cooking" : "")" @onmouseup=@(( PanelEvent e ) => OnRelease())>
+            <div class="head">
+                <i>outdoor_grill</i>
+                <div class="titles">
+                    <label class="title">@(_station.IsCart ? FoodCatalog.StationTitle : "Taco place kitchen")</label>
+                    <label class="sub">@(_kitchen is null ? SupplyLine : TicketLine)</label>
+                </div>
+                <div class="grow"></div>
+                <div class="close" @onclick="@Close"><i>close</i></div>
+            </div>
+
+            @if ( _kitchen is null )
+            {
+                @* supplies: what's in reach, and a crate delivered beside the stove (we couldn't find the produce) *@
+                var inReach = SupplyCrate.CountInReach( _station.WorldPosition, CookStation.SupplyReach );
+                var funds = FoodSystem.FundsFor( Data );
+                <label class="section">Supplies: crates within reach of the stove, or order one (cash, then bank)</label>
+                <div class="supplies">
+                    @foreach ( var supply in FoodCatalog.Supplies )
+                    {
+                        var kind = supply.Kind;
+                        var have = inReach[kind];
+                        var offer = FoodCatalog.CrateOffer( kind );
+                        <div class="supply @(have <= 0 ? "out" : "")">
+                            <div class="text">
+                                <label class="name">@supply.Title</label>
+                                <label class="desc">@(have > 0 ? $"{have} in reach" : "None in reach")</label>
+                            </div>
+                            @if ( offer is not null )
+                            {
+                                <div class="btn small @(funds >= offer.Price ? "" : "off")" @onclick="@(() => OrderSupply( kind ))"><label>Order @MoneyFormatter.Format( offer.Price )</label></div>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <div class="menu">
+                    <div class="col">
+                        <label class="section">Cook</label>
+                        @foreach ( var recipe in FoodCatalog.Recipes )
+                        {
+                            var r = recipe;
+                            var why = _station.WhyCantCook( r );
+                            var good = FoodCatalog.Get( r.Dish );
+                            <div class="dish @(why is null ? "" : "off")" @onclick="@(() => StartCook( r ))">
+                                <ItemThumb class="thumb" Path=@($"thumb:{FoodModels.PathFor( good )}") />
+                                <div class="text">
+                                    <label class="name">@r.Title</label>
+                                    <label class="desc">@(why ?? $"{string.Join( " + ", r.Supplies.Select( x => FoodCatalog.Supply( x ).Title ) )}; {r.StationsText}")</label>
+                                </div>
+                                <label class="price">@MoneyFormatter.Format( good?.Price ?? 0 )</label>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="col">
+                        <label class="section">Warmer (@_station.WarmerCount() / @CookStation.WarmerSize)</label>
+                        @{ var mine = _station.WarmerCountsBy( Data.SteamId ); }
+                        @if ( _station.WarmerCount() == 0 )
+                        {
+                            <label class="none">Empty. Cooked dishes go here; customers buy them @(_station.IsCart ? "at this stove" : "at the registers while you're on shift").</label>
+                        }
+                        @foreach ( var (id, count) in _station.WarmerCounts().OrderBy( x => x.Key ) )
+                        {
+                            var itemId = id;
+                            var food = FoodCatalog.Get( itemId );
+                            <div class="row">
+                                <label class="name @(food?.Quality == FoodQuality.Perfect ? "perfect" : food?.Quality == FoodQuality.Burnt ? "burnt" : "")">@(food?.Title ?? itemId)</label>
+                                <label class="count">x@(count)</label>
+                                <div class="grow"></div>
+                                @if ( mine.ContainsKey( itemId ) )
+                                {
+                                    <div class="btn ghost small" @onclick="@(() => _station.RequestTakeDish( itemId ))"><label>Take</label></div>
+                                }
+                            </div>
+                        }
+
+                        <label class="section">City orders</label>
+                        <label class="explain">@CookStation.OrderExplainer Cook puts a whole order on one ticket.</label>
+                        @{ var orders = _station.OpenOrders(); }
+                        @if ( orders.Count == 0 )
+                        {
+                            <label class="none">No orders right now.</label>
+                        }
+                        @foreach ( var order in orders )
+                        {
+                            var o = order;
+                            var number = order.Number;
+                            <div class="row order">
+                                <label class="name">#@number</label>
+                                <label class="dishes">@string.Join( ", ", order.Dishes.Select( x => FoodCatalog.Recipe( x )?.Title ?? x ) )</label>
+                                <div class="grow"></div>
+                                <label class="time">@Math.Max( 0, (int)(order.ExpiresAt - Time.Now) ) s</label>
+                                <div class="btn ghost small" @onclick="@(() => StartOrder( o ))"><label>Cook</label></div>
+                                <div class="btn small" @onclick="@(() => _station.RequestServeOrder( number ))"><label>Serve</label></div>
+                            </div>
+                        }
+
+                        @if ( !_station.IsCart )
+                        {
+                            var share = _station.TillFor( Data.SteamId );
+                            <div class="till">
+                                <i>point_of_sale</i>
+                                <label>Your takings in the till: <b>@MoneyFormatter.Format( share )</b></label>
+                                <div class="grow"></div>
+                                <div class="btn ghost small @(share > 0 ? "" : "off")" @onclick="@(() => _station.RequestEmptyTill())"><label>Take</label></div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="kitchen">
+                    @* ---- the ticket ---- *@
+                    <div class="ticket">
+                        <div class="tk-head">
+                            <label class="tk-no">@(_kitchen.OrderNumber > 0 ? $"Order #{_kitchen.OrderNumber}" : "Ticket")</label>
+                            <div class="grow"></div>
+                            <label class="tk-count">@(_kitchen.Dishes.Count( x => x.Finished ))/@(_kitchen.Dishes.Count)</label>
+                        </div>
+                        @foreach ( var dish in _kitchen.Dishes )
+                        {
+                            <div class="tk-dish @(dish.Finished ? "done" : "")">
+                                <label class="tk-title">@(_kitchen.Dishes.Count > 1 ? $"{dish.Index + 1}. " : "")@dish.Recipe.Title</label>
+                                @foreach ( var item in dish.Items )
+                                {
+                                    var worst = Worst( item );
+                                    <div class="tk-line">
+                                        <label>@(item.Kind == CookStepKind.Fryer ? "Fry" : item.Step.Base ? "Toast" : "Grill") @(item.Label.ToLowerInvariant() + (item.Sides > 1 ? ", both sides" : ""))</label>
+                                        <div class="grow"></div>
+                                        <label class="res @GradeClass( worst )">@GradeWord( worst )</label>
+                                    </div>
+                                }
+                                @* the build in full for the dish on the board; one line for the others, so three dishes fit *@
+                                @if ( dish.NeedsBoard && dish.BoardDone )
+                                {
+                                    <div class="tk-line">
+                                        <label>Build</label>
+                                        <div class="grow"></div>
+                                        <label class="res @GradeClass( dish.BoardGrade )">@GradeWord( dish.BoardGrade )</label>
+                                    </div>
+                                }
+                                else if ( dish.NeedsBoard && dish == _kitchen.BoardDish )
+                                {
+                                    <label class="tk-sub">Build on the @dish.PlateLabel.ToLowerInvariant()</label>
+                                    @for ( var i = 0; i < dish.Order.Count; i++ )
+                                    {
+                                        <label class="tk-top @OrderLineClass( dish, i )">@(i + 1). @dish.Order[i]</label>
+                                    }
+                                    <label class="tk-top fin">Then: @dish.Recipe.Finish.ToLowerInvariant()</label>
+                                }
+                                else if ( dish.NeedsBoard )
+                                {
+                                    <label class="tk-sub">Build: @dish.Order.Count layers (its Board tab)</label>
+                                }
+                                else if ( dish.NeedsCounter && dish.CounterDone )
+                                {
+                                    <div class="tk-line">
+                                        <label>@string.Join( ", ", dish.Order )</label>
+                                        <div class="grow"></div>
+                                        <label class="res @GradeClass( dish.CounterGrade )">@GradeWord( dish.CounterGrade )</label>
+                                    </div>
+                                }
+                                else if ( dish.NeedsCounter && dish == _kitchen.BoardDish )
+                                {
+                                    <label class="tk-sub">@(dish.CounterItem?.Kind == CookStepKind.Fryer ? "In the box, all over:" : "In the bun, end to end:")</label>
+                                    @foreach ( var wanted in dish.Order )
+                                    {
+                                        <label class="tk-top @CondimentLineClass( dish, wanted )">@wanted</label>
+                                    }
+                                    <label class="tk-top fin">Then: @dish.Recipe.Finish.ToLowerInvariant()</label>
+                                }
+                                else if ( dish.NeedsCounter )
+                                {
+                                    <label class="tk-sub">Counter: @string.Join( ", ", dish.Order ) (its tab)</label>
+                                }
+                                @if ( dish.Drink is not null )
+                                {
+                                    <div class="tk-line">
+                                        <label>@KitchenDrink.SizeName( dish.Drink.Size ) cup, to the line</label>
+                                        <div class="grow"></div>
+                                        <label class="res @GradeClass( dish.Drink.Grade )">@GradeWord( dish.Drink.Grade )</label>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+
+                    @if ( _resultsShown )
+                    {
+                        @* ---- the grades, then the menu ---- *@
+                        <div class="results">
+                            <label class="r-title">@(_kitchen.OrderNumber > 0 ? $"Order #{_kitchen.OrderNumber} cooked" : "Cooked")</label>
+                            <div class="r-dishes">
+                                @foreach ( var dish in _kitchen.Dishes )
+                                {
+                                    <div class="r-dish">
+                                        <label class="r-name @QualityClass( dish.Quality )">@(FoodCatalog.Get( FoodCatalog.IdFor( dish.Recipe.Dish, dish.Quality ) )?.Title ?? dish.Recipe.Title)</label>
+                                        @foreach ( var (label, grade) in dish.Results() )
+                                        {
+                                            <div class="r-row">
+                                                <label>@label</label>
+                                                <div class="grow"></div>
+                                                <label class="res @GradeClass( grade )">@GradeWord( grade )</label>
+                                            </div>
+                                        }
+                                        <label class="r-note">@QualityNote( dish )</label>
+                                    </div>
+                                }
+                            </div>
+                            <div class="r-foot">
+                                <label class="r-hint">Into the warmer. Back to the menu in a few seconds.</label>
+                                <div class="grow"></div>
+                                @if ( _kitchen.OrderNumber > 0 && _station.OpenOrders().Any( x => x.Number == _kitchen.OrderNumber ) )
+                                {
+                                    var serve = _kitchen.OrderNumber;
+                                    <div class="btn" @onclick="@(() => ServeOrder( serve ))"><label>Serve order #@serve</label></div>
+                                }
+                                <div class="btn ghost" @onclick="@BackToMenu"><label>Back to the menu</label></div>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="line">
+                            <div class="hot @(_kitchen.Dishes.Any( x => x.NeedsBuild ) ? "" : "alone")">
+                                @* ---- the grill ---- *@
+                                @if ( _kitchen.Needs( CookStepKind.Grill ) )
+                                {
+                                    <div class="station grill">
+                                        <div class="st-head">
+                                            <label class="st-name">Grill</label>
+                                            <label class="st-hint">@StationHint( CookStepKind.Grill )</label>
+                                        </div>
+                                        <div class="plate">
+                                            <div class="bar b1"></div><div class="bar b2"></div><div class="bar b3"></div><div class="bar b4"></div>
+                                            @for ( var s = 0; s < CookKitchen.GrillSlots; s++ )
+                                            {
+                                                var slot = s;
+                                                var item = _kitchen.At( CookStepKind.Grill, slot );
+                                                <div class="slot @(item is null ? "empty" : "busy")" @onclick="@(() => _kitchen.ClickSlot( CookStepKind.Grill, slot ))">
+                                                    @if ( item is not null )
+                                                    {
+                                                        var flash = Flash( item );
+                                                        <label class="flash @GradeClass( flash )">@GradeWord( flash )</label>
+                                                        <div class="food @ShapeClass( item )" style="background-color: @KitchenArt.DoneColor( item.Label, item.Doneness );@FlipStyle( item )">
+                                                            @* grill marks (2026-12-14): once the side facing up has been on the heat, char lines show *@
+                                                            @if ( GrillMarks( item ) is var marks && marks > 0.02f )
+                                                            {
+                                                                <div class="marks" style="opacity: @Css( marks );">
+                                                                    <div class="mk m1"></div><div class="mk m2"></div><div class="mk m3"></div>
+                                                                </div>
+                                                            }
+                                                        </div>
+                                                        <div class="meter">
+                                                            <div class="good"></div>
+                                                            <div class="perfect"></div>
+                                                            <div class="needle" style="left: @MeterLeft( item.Doneness )%;"></div>
+                                                        </div>
+                                                        <label class="state">@ItemState( item )</label>
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                        <div class="tray">
+                                            @foreach ( var dish in _kitchen.Dishes )
+                                            {
+                                                foreach ( var item in dish.Items.Where( x => x.Kind == CookStepKind.Grill && !x.OnHeat && !x.Used && !(x.Plated && x.Step.Base) ) )
+                                                {
+                                                    var it = item;
+                                                    var d = dish;
+                                                    var toBun = it.Plated && d.NeedsCounter && it == d.CounterItem;
+                                                    <div class="chip @(it.Plated ? "ready" : "") @(toBun ? "grab" : "")" @onclick="@(() => _kitchen.Place( it ))" @onmousedown=@(( PanelEvent e ) => { if ( toBun ) BeginCarry( Carry.IntoBun, d ); })>
+                                                        <div class="swatch" style="background-color: @KitchenArt.DoneColor( it.Label, it.Doneness );"></div>
+                                                        <label class="c-name">@it.Label</label>
+                                                        <label class="c-for @(it.Plated ? GradeClass( Worst( it ) ) : "")">@(it.Plated ? GradeWord( Worst( it ) ) : ForWhich( dish ))</label>
+                                                    </div>
+                                                }
+                                            }
+                                        </div>
+                                    </div>
+                                }
+
+                                @* ---- the fryer ---- *@
+                                @if ( _kitchen.Needs( CookStepKind.Fryer ) )
+                                {
+                                    <div class="station fryer">
+                                        <div class="st-head">
+                                            <label class="st-name">Fryer</label>
+                                            <label class="st-hint">@StationHint( CookStepKind.Fryer )</label>
+                                        </div>
+                                        <div class="vat">
+                                            @for ( var b = 0; b < CookKitchen.FryerBaskets; b++ )
+                                            {
+                                                var basket = b;
+                                                var item = _kitchen.At( CookStepKind.Fryer, basket );
+                                                <div class="basket-col" @onclick="@(() => _kitchen.ClickSlot( CookStepKind.Fryer, basket ))">
+                                                    <div class="well">
+                                                        <div class="oil @(item is not null ? "hot" : "")"></div>
+                                                        <div class="basket @(item is null ? "up" : "down")">
+                                                            @if ( item is not null )
+                                                            {
+                                                                var color = KitchenArt.DoneColor( item.Label, item.Doneness );
+                                                                if ( item.Label == "Fries" )
+                                                                {
+                                                                    <div class="load fries">
+                                                                        @for ( var k = 0; k < 6; k++ )
+                                                                        {
+                                                                            <div class="stick" style="background-color: @color;"></div>
+                                                                        }
+                                                                    </div>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <div class="load @ShapeClass( item )" style="background-color: @color;"></div>
+                                                                }
+                                                            }
+                                                        </div>
+                                                    </div>
+                                                    @if ( item is not null )
+                                                    {
+                                                        <div class="meter">
+                                                            <div class="good"></div>
+                                                            <div class="perfect"></div>
+                                                            <div class="needle" style="left: @MeterLeft( item.Doneness )%;"></div>
+                                                        </div>
+                                                        <label class="state">@item.Label</label>
+                                                    }
+                                                    else
+                                                    {
+                                                        <label class="state dim">@(_kitchen.NextWaiting( CookStepKind.Fryer ) is { } next ? $"Drop: {next.Label.ToLowerInvariant()}" : "Empty")</label>
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                        <div class="tray">
+                                            @foreach ( var dish in _kitchen.Dishes )
+                                            {
+                                                foreach ( var item in dish.Items.Where( x => x.Kind == CookStepKind.Fryer && x.Plated && !x.Used ) )
+                                                {
+                                                    <div class="chip ready">
+                                                        <div class="swatch" style="background-color: @KitchenArt.DoneColor( item.Label, item.Doneness );"></div>
+                                                        <label class="c-name">@item.Label</label>
+                                                        <label class="c-for @GradeClass( Worst( item ) )">@GradeWord( Worst( item ) )</label>
+                                                    </div>
+                                                }
+                                            }
+                                        </div>
+                                    </div>
+                                }
+
+                                @* ---- the drinks fountain ---- *@
+                                @if ( _kitchen.Needs( CookStepKind.Drink ) )
+                                {
+                                    var drinkDish = _kitchen.DrinkDish ?? _kitchen.LastDrinkDish;
+                                    var drink = drinkDish?.Drink;
+                                    var cup = drink is not null && drink.Cup >= 0 ? CupSize( drink.Cup ) : (0, 0);
+                                    <div class="station drinks">
+                                        <div class="st-head">
+                                            <label class="st-name">Drinks</label>
+                                            <label class="st-hint">@StationHint( CookStepKind.Drink )</label>
+                                        </div>
+                                        <div class="pour-row">
+                                        <div class="fountain">
+                                            <div class="tower"></div>
+                                            <div class="nozzle"></div>
+                                            @if ( drink is { Pouring: true } )
+                                            {
+                                                <div class="stream" style="height: @(Math.Max( 4, FountainHeight - cup.Item2 - 34 ))px;"></div>
+                                            }
+                                            @if ( drink is not null && drink.Cup >= 0 )
+                                            {
+                                                <div class="cup" style="width: @(cup.Item1)px; height: @(cup.Item2)px; left: @((FountainWidth - cup.Item1) / 2)px;">
+                                                    <div class="liquid @(drink.Spilled ? "spilled" : "")" style="height: @Css( MathF.Min( drink.Fill, 1f ) * 100f )%;">
+                                                        <div class="foam"></div>
+                                                    </div>
+                                                    <div class="fill-line"></div>
+                                                </div>
+                                                @if ( drink.Done && drink.SinceGrade < 0.9f )
+                                                {
+                                                    <label class="flash @GradeClass( drink.Grade )">@GradeWord( drink.Grade )</label>
+                                                }
+                                            }
+                                        </div>
+                                        <div class="cups">
+                                            @for ( var c = 0; c < 3; c++ )
+                                            {
+                                                var size = c;
+                                                <div class="btn small ghost @(drink?.Cup == size ? "picked" : "")" @onclick="@(() => _kitchen.ChooseCup( size ))"><label>@(KitchenDrink.SizeName( size ).Substring( 0, 1 ))</label></div>
+                                            }
+                                        </div>
+                                        </div>
+                                        <div class="btn pour @(_kitchen.DrinkDish?.Drink is { Cup: >= 0 } ? "" : "off")"
+                                             @onmousedown=@(( PanelEvent e ) => _kitchen.StartPour())
+                                             @onmouseup=@(( PanelEvent e ) => _kitchen.StopPour())>
+                                            <label>@(drink is { Pouring: true } ? "Pouring..." : "Hold to pour")</label>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+
+                            @* ---- the build: the board (burger, taco) or the counter (hot dog, fries) ---- *@
+                            @if ( _kitchen.Dishes.Any( x => x.NeedsBuild ) )
+                            {
+                                var bd = _kitchen.BoardDish;
+                                <div class="station board">
+                                    <div class="st-head">
+                                        <label class="st-name">@(bd?.NeedsCounter == true ? "Counter" : "Board")</label>
+                                        @foreach ( var dish in _kitchen.Dishes.Where( x => x.NeedsBuild ) )
+                                        {
+                                            var index = dish.Index;
+                                            <div class="tab @(index == _kitchen.BoardIndex ? "now" : "") @(dish.BuildDone ? "done" : "")" @onclick="@(() => _kitchen.BoardIndex = index)">
+                                                <label>@ForWhich( dish )</label>
+                                            </div>
+                                        }
+                                    </div>
+                                    @if ( bd is not null && bd.NeedsBoard )
+                                    {
+                                        var whyNot = _kitchen.WhyNotDone( bd );
+                                        <div class="board-body">
+                                            <div class="wood" @ref="BoardTarget" @onrightclick="@(() => _kitchen.TakeOffLayer())">
+                                                <div class="stack">
+                                                    @if ( bd.BoardDone && bd.BaseItem?.Label == "Bun" )
+                                                    {
+                                                        <div class="layer top" style="background-color: @BaseColor( bd );"><div class="seed s1"></div><div class="seed s2"></div><div class="seed s3"></div><div class="seed s4"></div></div>
+                                                    }
+                                                    @for ( var i = bd.Stack.Count - 1; i >= 0; i-- )
+                                                    {
+                                                        var wrong = i >= bd.Order.Count || !string.Equals( bd.Stack[i], bd.Order[i], StringComparison.OrdinalIgnoreCase );
+                                                        var sauce = i < bd.StackSauce.Count ? bd.StackSauce[i] : null;
+                                                        @if ( sauce is not null )
+                                                        {
+                                                            <div class="layer sauce @(wrong ? "wrong" : "")">
+                                                                @for ( var k = 0; k < SauceMark.Segments; k++ )
+                                                                {
+                                                                    <div class="seg" style="background-color: @bd.StackColors[i]; opacity: @Css( SegmentOpacity( sauce.Amount[k] ) );"></div>
+                                                                }
+                                                            </div>
+                                                        }
+                                                        else
+                                                        {
+                                                            var layerAt = i;
+                                                            <div class="layer @(wrong ? "wrong" : "") @(CookKitchen.CanTakeOffLayerAt( bd, layerAt ) ? "removable" : "")" style="background-color: @bd.StackColors[i]; height: @(KitchenArt.Thickness( bd.Stack[i] ))px; width: @(KitchenArt.Width( bd.Stack[i] ))px;" @onclick="@(() => _kitchen.TakeOffLayerAt( layerAt ))"></div>
+                                                        }
+                                                    }
+                                                    @if ( bd.BaseReady )
+                                                    {
+                                                        <div class="layer base" style="background-color: @BaseColor( bd );"></div>
+                                                    }
+                                                    else
+                                                    {
+                                                        <div class="layer ghost"><label>@bd.PlateLabel</label></div>
+                                                    }
+                                                </div>
+                                                @if ( bd.BoardDone )
+                                                {
+                                                    <label class="built @GradeClass( bd.BoardGrade )">@GradeWord( bd.BoardGrade )</label>
+                                                }
+                                            </div>
+                                            <div class="bins">
+                                                @foreach ( var bin in Bins( bd ) )
+                                                {
+                                                    var label = bin;
+                                                    var color = LayerColor( bd, label );
+                                                    @if ( KitchenArt.IsSqueezed( label ) )
+                                                    {
+                                                        <div class="bin tool @(BinOff( bd, label ) ? "off" : "") @(_tool == label ? "inhand" : "")" @onmousedown=@(( PanelEvent e ) => BeginTool( label, true ))>
+                                                            <div class="swatch" style="background-color: @color;"></div>
+                                                            <label class="b-name">@label</label>
+                                                            <label class="b-state">Drag across</label>
+                                                        </div>
+                                                    }
+                                                    else
+                                                    {
+                                                        <div class="bin @(BinOff( bd, label ) ? "off" : "")" @onclick="@(() => _kitchen.AddLayer( label, color ))">
+                                                            <div class="swatch" style="background-color: @color;"></div>
+                                                            <label class="b-name">@label</label>
+                                                            <label class="b-state">@BinState( bd, label )</label>
+                                                        </div>
+                                                    }
+                                                }
+                                                <div class="bin finish @(whyNot is null && !bd.BoardDone ? "" : "off")" @onmousedown=@(( PanelEvent e ) => BeginCarry( Carry.Finish, bd ))>
+                                                    <div class="swatch" style="background-color: @FinishColor( bd );"></div>
+                                                    <label class="b-name">@bd.Recipe.Finish</label>
+                                                    <label class="b-state">@(bd.BoardDone ? "Done" : whyNot is null ? "Put it on to finish" : "When it's built")</label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="board-foot">
+                                            <label class="why">@(bd.BoardDone ? "Built." : whyNot ?? $"Stack it in the ticket's order (squeeze the sauces across it), then the {bd.Recipe.Finish.ToLowerInvariant()} to finish.")</label>
+                                            @if ( !bd.BoardDone && bd.Stack.Count > 0 )
+                                            {
+                                                <div class="grow"></div>
+                                                <label class="undo-hint">Click a layer to take it off</label>
+                                            }
+                                        </div>
+                                    }
+                                    else if ( bd is not null && bd.NeedsCounter )
+                                    {
+                                        var noSauce = _kitchen.WhyNoCondiment( bd );
+                                        var fries = bd.CounterItem?.Kind == CookStepKind.Fryer;
+                                        <div class="board-body">
+                                            <div class="wood counter">
+                                                <div class="citem @(fries ? "fries" : "dog")" @ref="CounterTarget" @onclick="@(() => ClickCounterFood( bd ))">
+                                                    @if ( fries )
+                                                    {
+                                                        @if ( bd.InBun )
+                                                        {
+                                                            <div class="fry-top">
+                                                                @for ( var k = 0; k < 9; k++ )
+                                                                {
+                                                                    <div class="stick s@(k % 3)" style="background-color: @KitchenArt.DoneColor( "Fries", bd.CounterItem.Doneness );"></div>
+                                                                }
+                                                            </div>
+                                                        }
+                                                        <div class="fry-box" style="background-color: @KitchenArt.Layer( "Fry box" );"><label>@(bd.InBun ? "" : "Fry box")</label></div>
+                                                    }
+                                                    else
+                                                    {
+                                                        <div class="dog-bun" style="background-color: @KitchenArt.Layer( "Hot dog bun" );"></div>
+                                                        @if ( bd.InBun )
+                                                        {
+                                                            <div class="dog-sausage" style="background-color: @KitchenArt.DoneColor( bd.CounterItem.Label, bd.CounterItem.Doneness );">
+                                                                @if ( GrillMarks( bd.CounterItem ) is var dogMarks && dogMarks > 0.02f )
+                                                                {
+                                                                    <div class="marks" style="opacity: @Css( dogMarks );"><div class="mk m1"></div><div class="mk m2"></div><div class="mk m3"></div></div>
+                                                                }
+                                                            </div>
+                                                        }
+                                                        else
+                                                        {
+                                                            <label class="dog-hint">@(_kitchen.WhyNotInBun( bd ) is null ? "Drag the sausage here" : "The sausage goes here")</label>
+                                                        }
+                                                    }
+                                                    @foreach ( var mark in bd.Sauces.Values )
+                                                    {
+                                                        var dotColor = KitchenArt.Layer( mark.Label );
+                                                        @foreach ( var dot in mark.Dots )
+                                                        {
+                                                            <div class="dot" style="left: @Css( dot.X * 100f )%; top: @Css( dot.Y * 100f )%; width: @(dot.Size)px; height: @(dot.Size)px; margin-left: @(-dot.Size / 2)px; margin-top: @(-dot.Size / 2)px; border-radius: @(dot.Size / 2)px; background-color: @dotColor;"></div>
+                                                        }
+                                                    }
+                                                </div>
+                                                @if ( bd.CounterDone )
+                                                {
+                                                    <label class="built @GradeClass( bd.CounterGrade )">@GradeWord( bd.CounterGrade )</label>
+                                                }
+                                            </div>
+                                            <div class="bins">
+                                                @foreach ( var topping in bd.Recipe.Toppings )
+                                                {
+                                                    var label = topping;
+                                                    var mark = bd.Sauces.GetValueOrDefault( label );
+                                                    <div class="bin tool @(noSauce is null ? "" : "off") @(_tool == label ? "inhand" : "")" @onmousedown=@(( PanelEvent e ) => BeginTool( label, false ))>
+                                                        <div class="swatch" style="background-color: @KitchenArt.Layer( label );"></div>
+                                                        <label class="b-name">@label</label>
+                                                        <label class="b-state">@(mark is not null ? $"{(int)MathF.Round( mark.Coverage * 100f )}% covered" : ToolHint( label ))</label>
+                                                    </div>
+                                                }
+                                                <div class="bin finish @(bd.InBun && !bd.CounterDone ? "" : "off")" @onmousedown=@(( PanelEvent e ) => BeginCarry( Carry.Finish, bd ))>
+                                                    <div class="swatch" style="background-color: @FinishColor( bd );"></div>
+                                                    <label class="b-name">@bd.Recipe.Finish</label>
+                                                    <label class="b-state">@(bd.CounterDone ? "Done" : bd.InBun ? "When it's sauced" : "Not yet")</label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="board-foot">
+                                            <label class="why">@(bd.CounterDone ? "Done." : noSauce ?? $"Grab each condiment the ticket asks for and drag it along the {(fries ? "fries" : "hot dog")}, end to end. Then {bd.Recipe.Finish.ToLowerInvariant()} it.")</label>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+
+            <div class="foot">
+                <label class="note">@(_kitchen is null ? "Crates within reach of the stove are used up as you cook." : "Walking away cancels the dishes not done yet; nothing is used for them.")</label>
+                <label class="key">Esc</label>
+                <label class="to-close">@(_kitchen is null ? "to close" : _resultsShown ? "for the menu" : "to stop cooking")</label>
+            </div>
+        </div>
+
+        @* what's in your hand: a bottle, shaker or spoon, or the sausage or finishing touch you're carrying (moved in OnUpdate) *@
+        @if ( HandKind is { } hand )
+        {
+            <div class="hand @hand" @ref="Hand">
+                @switch ( hand )
+                {
+                    case "bottle":
+                        <div class="h-body" style="background-color: @KitchenArt.Layer( _tool );"></div>
+                        <div class="h-cap"></div>
+                        <div class="h-tip"></div>
+                        break;
+                    case "shaker":
+                        <div class="h-body"></div>
+                        <div class="h-cap"></div>
+                        break;
+                    case "spoon":
+                        <div class="h-handle"></div>
+                        <div class="h-bowl" style="background-color: @KitchenArt.Layer( _tool );"></div>
+                        break;
+                    case "sausage":
+                        <div class="h-sausage" style="background-color: @CarryColor();"></div>
+                        break;
+                    default:
+                        <div class="h-finish" style="background-color: @CarryColor();"><label>@CarryLabel()</label></div>
+                        break;
+                }
+            </div>
+        }
+    }
+</root>
+
+@code
+{
+    public static CookPanel Current { get; private set; }
+
+    public bool IsOpen { get; private set; }
+
+    CookStation _station;
+
+    PlayerData Data => PlayerData.All.FirstOrDefault( x => x.IsValid() && x.IsMe );
+    Player LocalPlayer => Player.FindLocalPlayer();
+
+    static string Css( float value ) => value.ToString( "0.##", System.Globalization.CultureInfo.InvariantCulture );
+
+    /// <summary>What's missing and how to get it, in plain words (2026-12-10: "I don't really see a way to get the produce").</summary>
+    string SupplyLine
+    {
+        get
+        {
+            var counts = SupplyCrate.CountInReach( _station.WorldPosition, CookStation.SupplyReach );
+            var missing = FoodCatalog.Supplies.Where( x => counts[x.Kind] <= 0 ).Select( x => x.Title ).ToList();
+            if ( missing.Count == 0 )
+                return "Crates within reach of the stove are used up as you cook.";
+
+            return $"Out of {CookStation.JoinAnd( missing )}. Order crates below (delivered beside the stove), or buy them at the supermarket.";
+        }
+    }
+
+    /// <summary>The header while cooking: what's on the ticket.</summary>
+    string TicketLine => _kitchen is null ? "" : $"{(_kitchen.OrderNumber > 0 ? $"City order #{_kitchen.OrderNumber}: " : "Cooking: ")}{string.Join( ", ", _kitchen.Dishes.Select( x => x.Recipe.Title ) )}";
+
+    void OrderSupply( SupplyKind kind )
+    {
+        if ( !_station.IsValid() ) return;
+        _station.RequestOrderSupply( kind.ToString() );
+        Sound.Play( "sounds/ui/ui.spawn.sound" );
+    }
+
+    // ---- open and close ----
+
+    public void Open( CookStation station )
+    {
+        if ( !Data.IsValid() || !station.IsValid() ) return;
+
+        if ( !FoodCatalog.IsCook( Data ) )
+        {
+            Notices.AddNotice( "block", Color.Orange, "Only cooks can cook. Take the Cook job (/cook).", 3 );
+            return;
+        }
+
+        if ( ShopPanel.Current is { IsOpen: true } shop ) shop.Close();
+
+        _station = station;
+        _kitchen = null;
+        IsOpen = true;
+        station.RequestClockIn();
+        StateHasChanged();
+    }
+
+    public void Close()
+    {
+        if ( !IsOpen ) return;
+
+        if ( _kitchen is not null && !_kitchen.AllDone && _station.IsValid() )
+            _station.RequestCancelCook();
+
+        _kitchen = null;
+        _resultsShown = false;
+        ResetHand();
+        StopLoops();
+        IsOpen = false;
+        _station = null;
+        StateHasChanged();
+    }
+
+    /// <summary>The host turned a dish of the ticket down (no supplies, stove busy, warmer full): back to the menu.</summary>
+    public void OnCookRefused( CookStation station )
+    {
+        if ( station != _station || _kitchen is null ) return;
+
+        _station.RequestCancelCook();
+        _kitchen = null;
+        StopLoops();
+    }
+
+    // ---- update ----
+
+    protected override void OnEnabled()
+    {
+        base.OnEnabled();
+        Current = this;
+    }
+
+    protected override void OnDisabled()
+    {
+        base.OnDisabled();
+        StopLoops();
+        if ( Current == this ) Current = null;
+    }
+
+    protected override void OnUpdate()
+    {
+        if ( !IsOpen ) return;
+
+        if ( Input.EscapePressed )
+        {
+            Input.EscapePressed = false;
+            if ( _kitchen is not null ) BackToMenu();
+            else Close();
+            return;
+        }
+
+        var player = LocalPlayer;
+        if ( !Data.IsValid() || !player.IsValid() || player.Health <= 0 || player.IsDowned || !_station.IsValid()
+            || player.WorldPosition.Distance( _station.WorldPosition ) > CookStation.CookReach )
+        {
+            Close();
+            return;
+        }
+
+        UpdateKitchen();
+    }
+
+
+    RealTimeSince _sinceSupplyCheck;
+    int _supplyHash;
+
+    protected override int BuildHash()
+    {
+        if ( !IsOpen || !Data.IsValid() || !_station.IsValid() ) return HashCode.Combine( IsOpen );
+
+        // the kitchen: on every change, and on a 10 Hz clock while something cooks (20 Hz while pouring)
+        if ( _kitchen is not null )
+        {
+            var clock = _kitchen.Live ? (int)(RealTime.Now * (_kitchen.Pouring ? 20f : 10f)) : 0;
+            return HashCode.Combine( _kitchen.Version, clock, _resultsShown, _station.OrdersText, _tool, _carry );
+        }
+
+        // the menu: supplies in reach are a scene search, so twice a second
+        if ( _sinceSupplyCheck > 0.5f )
+        {
+            _sinceSupplyCheck = 0;
+            var counts = SupplyCrate.CountInReach( _station.WorldPosition, CookStation.SupplyReach );
+            _supplyHash = HashCode.Combine( counts[SupplyKind.Meat], counts[SupplyKind.Bread], counts[SupplyKind.Produce], counts[SupplyKind.Syrup] );
+        }
+
+        return HashCode.Combine( _station.WarmerText, _station.OrdersText, _station.TillText, _supplyHash, Data.JobDefinitionPath, (int)Time.Now, FoodSystem.FundsFor( Data ) );
+    }
+}

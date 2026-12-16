@@ -1,0 +1,172 @@
+<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:modeldoc30:version{8c2d7a91-9c42-4bf0-883a-5a3b1762d4f1} -->
+{
+	rootNode = 
+	{
+		_class = "RootNode"
+		children = 
+		[
+			{
+				_class = "MaterialGroupList"
+				children = 
+				[
+					{
+						_class = "DefaultMaterialGroup"
+						remaps = 
+						[
+							{
+								from = "body_Slatermk193.vmat"
+								to = "vehicles/slater93/materials/body.vmat"
+							},
+							{
+								from = "gt1_Bottom.vmat"
+								to = "vehicles/slater93/materials/bottom.vmat"
+							},
+							{
+								from = "gt1_interior_dif.vmat"
+								to = "vehicles/slater93/materials/interior.vmat"
+							},
+							{
+								from = "gt1_headlights_3.vmat"
+								to = "vehicles/slater93/materials/lights.vmat"
+							},
+							{
+								from = "GT1_Glass_Clean_dif.vmat"
+								to = "vehicles/slater93/materials/glass.vmat"
+							},
+							{
+								from = "Rim_ArmoredMesh.vmat"
+								to = "vehicles/slater93/materials/rim.vmat"
+							},
+							{
+								from = "wp_tire_01_dif.vmat"
+								to = "vehicles/slater93/materials/tire.vmat"
+							},
+						]
+						use_global_default = false
+						global_default_material = ""
+					},
+				]
+			},
+			{
+				_class = "RenderMeshList"
+				children = 
+				[
+					{
+						_class = "RenderMeshFile"
+						filename = "vehicles/slater93/slater93_rigged.fbx"
+						import_translation = [ 0.0, 0.0, 0.0 ]
+						import_rotation = [ 0.0, -90.0, 0.0 ]
+						import_scale = 0.3937
+						align_origin_x_type = "None"
+						align_origin_y_type = "None"
+						align_origin_z_type = "None"
+						parent_bone = ""
+						import_filter = 
+						{
+							exclude_by_default = false
+							exception_list = 
+							[
+								"collision_hull",
+							]
+						}
+					},
+				]
+			},
+			{
+				_class = "BoneMarkupList"
+				bone_cull_type = "None"
+				children = 
+				[
+					{
+						_class = "BoneMarkup"
+						target_bone = "root"
+						ignore_translation = false
+						ignore_rotation = false
+						do_not_discard = true
+					},
+					{
+						_class = "BoneMarkup"
+						target_bone = "wheel_fl"
+						ignore_translation = false
+						ignore_rotation = false
+						do_not_discard = true
+					},
+					{
+						_class = "BoneMarkup"
+						target_bone = "wheel_fl_steer"
+						ignore_translation = false
+						ignore_rotation = false
+						do_not_discard = true
+					},
+					{
+						_class = "BoneMarkup"
+						target_bone = "wheel_fl_spin"
+						ignore_translation = false
+						ignore_rotation = false
+						do_not_discard = true
+					},
+					{
+						_class = "BoneMarkup"
+						target_bone = "wheel_fr"
+						ignore_translation = false
+						ignore_rotation = false
+						do_not_discard = true
+					},
+					{
+						_class = "BoneMarkup"
+						target_bone = "wheel_fr_steer"
+						ignore_translation = false
+						ignore_rotation = false
+						do_not_discard = true
+					},
+					{
+						_class = "BoneMarkup"
+						target_bone = "wheel_fr_spin"
+						ignore_translation = false
+						ignore_rotation = false
+						do_not_discard = true
+					},
+					{
+						_class = "BoneMarkup"
+						target_bone = "wheel_rl"
+						ignore_translation = false
+						ignore_rotation = false
+						do_not_discard = true
+					},
+					{
+						_class = "BoneMarkup"
+						target_bone = "wheel_rl_spin"
+						ignore_translation = false
+						ignore_rotation = false
+						do_not_discard = true
+					},
+					{
+						_class = "BoneMarkup"
+						target_bone = "wheel_rr"
+						ignore_translation = false
+						ignore_rotation = false
+						do_not_discard = true
+					},
+					{
+						_class = "BoneMarkup"
+						target_bone = "wheel_rr_spin"
+						ignore_translation = false
+						ignore_rotation = false
+						do_not_discard = true
+					},
+					{
+						_class = "BoneMarkup"
+						target_bone = "steering_wheel"
+						ignore_translation = false
+						ignore_rotation = false
+						do_not_discard = true
+					},
+				]
+			},
+		]
+		model_archetype = ""
+		primary_associated_entity = ""
+		anim_graph_name = ""
+		base_model_name = ""
+	}
+}

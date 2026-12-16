@@ -1,0 +1,77 @@
+// bongo: the Terrorist's attack line, a small pill above the bottom-left dock (where RpHud's one-time welcome tip
+// sits). Tokens match RpHud.razor.scss. The root stays transparent (a PanelComponent's root always paints).
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+
+TerrorHud {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    font-family: Poppins;
+    color: $text;
+
+    .glass {
+        background-color: rgba(16, 20, 28, 0.54);
+        backdrop-filter: blur(22px);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.28);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+    }
+
+    .pill {
+        position: absolute;
+        left: 38px;
+        bottom: 134px;
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        padding: 7px 16px;
+        border-radius: 12px;
+
+        i {
+            font-size: 18px;
+            color: $dim;
+        }
+
+        .t {
+            font-size: 14.5px;
+            font-weight: 600;
+        }
+
+        .sep {
+            width: 1px;
+            height: 18px;
+            background-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .d {
+            font-size: 14px;
+            color: $dim;
+            white-space: nowrap;
+        }
+
+        .time {
+            font-size: 15px;
+            font-weight: 700;
+        }
+
+        &.ready {
+            border: 1px solid rgba(255, 170, 110, 0.55);
+
+            i { color: #ffb27a; }
+        }
+
+        &.live {
+            background-color: rgba(110, 12, 24, 0.62);
+            border: 1px solid rgba(255, 110, 120, 0.5);
+
+            i { color: #ff8c96; }
+            .t { font-weight: 700; letter-spacing: 1px; }
+            .d { color: rgba(255, 230, 232, 0.9); }
+        }
+    }
+}

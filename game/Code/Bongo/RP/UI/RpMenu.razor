@@ -1,0 +1,908 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: the M menu in the Civic v2 design (docs/mockups/civic-v2.html, view 3; docs/ui-design.md).
+    A see-through frosted window: a rail on the left (title, your cash, job and payday, the tabs) and the
+    tab on the right. Jobs is a grouped list with one detail panel; Shop is Sandbox's weapons and ammo plus
+    the printers; Property is your doors and who may touch your props; Laws is the city's laws and the
+    mayor's desk (CityTab.razor); Wallet is cash, the RP name and the
+    chat commands; Credits is the attributions (Credits.cs). Votes live on the HUD card only ([ and ]), and one-shot actions such as dropping money
+    are moving to the hold-C wheel, so neither is here. The root stays transparent (a PanelComponent's
+    root always paints); the backdrop is an inner element.
+*@
+
+<root class="@(IsOpen ? "open" : "")">
+    @if ( IsOpen && Data.IsValid() )
+    {
+        <div class="backdrop">
+            <div class="win">
+                <div class="rail">
+                    <label class="rail-title">Roleplay</label>
+
+                    <div class="wallet">
+                        <label class="cap">Cash</label>
+                        <label class="amt">@MoneyFormatter.Format( Data.Money )</label>
+                        <label class="jl" style="color: @TextColor( Data.CurrentJob )">@Data.JobTitle</label>
+                        @* salary as one quiet line, like the dock (2026-12-03: no ticking countdown) *@
+                        <div class="payday">
+                            <label class="plus">+@MoneyFormatter.Format( Salary )/@SalaryEvery</label>
+                        </div>
+                    </div>
+
+                    @foreach ( var tab in Tabs )
+                    {
+                        <div class="tabbtn @(CurrentTab == tab.Id ? "active" : "")" @onclick="@(() => CurrentTab = tab.Id)">
+                            <i>@tab.Icon</i>
+                            <label>@tab.Label</label>
+                        </div>
+                    }
+
+                    @* staff only: test the visitor tier on yourself (docs/visitor-tier.md); /visitor does the same *@
+                    @if ( Data.IsStaffMember )
+                    {
+                        <div class="staff">
+                            <label class="grow">Player view (no staff powers)</label>
+                            <div class="tog @(Data.PlayingAsVisitor ? "on" : "")" @onclick="@TogglePlayAsVisitor"><div class="knob"></div></div>
+                        </div>
+                    }
+
+                    <div class="foot @(Data.IsStaffMember ? "after-staff" : "")">
+                        <label class="key">M</label>
+                        <label>or</label>
+                        <label class="key">Esc</label>
+                        <label>to close</label>
+                    </div>
+                </div>
+
+                <div class="main">
+                    <div class="body">
+                        @if ( CurrentTab == "jobs" )
+                        {
+                            var selected = SelectedJob;
+
+                            <div class="jobs">
+                                <div class="joblist">
+                                    @foreach ( var group in JobGroups )
+                                    {
+                                        <label class="jg">@group.Key</label>
+                                        @foreach ( var job in group )
+                                        {
+                                            var current = IsCurrentJob( job );
+                                            var full = IsFull( job );
+
+                                            <div class="jr @(job == selected ? "on" : "") @(full ? "full" : "")" @onclick="@(() => SelectedJobPath = job.ResourcePath)">
+                                                <label class="jn" style="color: @TextColor( job )">@job.Title</label>
+                                                <label class="jm">@(current ? "your job" : full ? "full" : job.RequiresVote ? "vote" : "")</label>
+                                                <label class="js">@SlotsText( job )</label>
+                                                <label class="jp">@MoneyFormatter.Format( job.Salary )</label>
+                                            </div>
+                                        }
+                                    }
+                                </div>
+
+                                @if ( selected is not null )
+                                {
+                                    var current = IsCurrentJob( selected );
+                                    var full = IsFull( selected );
+
+                                    <div class="jd">
+                                        <label class="jd-title" style="color: @TextColor( selected )">@selected.Title</label>
+                                        <div class="jsub">
+                                            <label>@selected.Category</label>
+                                            @if ( !string.IsNullOrWhiteSpace( selected.Command ) )
+                                            {
+                                                <label>·</label>
+                                                <label class="code">@selected.Command</label>
+                                            }
+                                        </div>
+                                        <label class="desc">@selected.Description</label>
+                                        <div class="dl">
+                                            <div class="dr"><label class="dt">Salary</label><label class="dd">@SalaryText( selected.Salary )</label></div>
+                                            <div class="dr"><label class="dt">Slots</label><label class="dd">@SlotsText( selected )</label></div>
+                                            <div class="dr"><label class="dt">Vote</label><label class="dd">@(selected.RequiresVote ? "Needed: everyone online votes" : "Not needed")</label></div>
+                                            <div class="dr"><label class="dt">Held by</label><label class="dd">@HeldBy( selected )</label></div>
+                                        </div>
+                                        <div class="jact">
+                                            @if ( current )
+                                            {
+                                                <label class="note">This is your job.</label>
+                                            }
+                                            else if ( full )
+                                            {
+                                                <div class="btn big disabled"><label>Full</label></div>
+                                                <label class="note">Opens up when someone leaves it.</label>
+                                            }
+                                            else if ( selected.RequiresVote )
+                                            {
+                                                <div class="btn big" @onclick="@(() => SelectJob( selected ))"><label>Start vote</label></div>
+                                                <label class="note">Everyone online votes for @((int)JobVoteManager.VoteDurationSeconds) seconds.</label>
+                                            }
+                                            else
+                                            {
+                                                <div class="btn big" @onclick="@(() => SelectJob( selected ))"><label>Take job</label></div>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                        else if ( CurrentTab == "shop" )
+                        {
+                            <div class="filters">
+                                @foreach ( var section in ShopSections )
+                                {
+                                    <div class="filter @(CurrentShopSection == section ? "on" : "")" @onclick="@(() => CurrentShopSection = section)">
+                                        <label>@section</label>
+                                    </div>
+                                }
+                            </div>
+                            <div class="list">
+                                @foreach ( var item in ShopItems )
+                                {
+                                    var canBuy = ShopCatalog.CanBuy( Data, item, out _ );
+                                    var dealerOnly = item.GunDealerOnly && !ShopCatalog.IsGunDealer( Data );
+                                    var cookOnly = item.CookOnly && !FoodCatalog.IsCook( Data );
+                                    var drugGear = item.Kind == ShopItemKind.Drugs ? DrugCatalog.FindGear( item.Path ) : null;
+
+                                    <div class="li">
+                                        <div class="g">
+                                            <label class="b">@item.Title</label>
+                                            <label class="p">@item.Description</label>
+                                            @if ( item.Kind == ShopItemKind.Printer && MoneyPrinterDefinition.Get( item.Path ) is { } printer )
+                                            {
+                                                <label class="p">Owned @MoneyPrinter.CountOwned( Connection.Local ) / @MoneyPrinterDefinition.MaxOwnedPerPlayer.</label>
+                                            }
+                                            @if ( item.Kind == ShopItemKind.Printer && item.Path == PrinterRack.ShopId )
+                                            {
+                                                <label class="p">Racks owned: @PrinterRack.CountOwned( Connection.Local ) / @PrinterRules.MaxRacks. Placed in front of you.</label>
+                                            }
+                                            @if ( item.Kind == ShopItemKind.Supply && item.Path == ShopCatalog.FirstAidKitId )
+                                            {
+                                                <label class="p">Carrying @Data.FirstAidKits / @PlayerData.MaxFirstAidKits.</label>
+                                            }
+                                            @if ( item.Kind == ShopItemKind.Media )
+                                            {
+                                                @if ( MediaTv.FindShopItem( item.Path ) is not null )
+                                                {
+                                                    <label class="p">TVs and projectors owned: @MediaTv.CountOwned( Data.SteamId ) / @MediaPolicy.MaxTvs.</label>
+                                                }
+                                                else
+                                                {
+                                                    <label class="p">Owned @MediaRadio.CountOwned( Data.SteamId ) / @MediaPolicy.MaxRadios.</label>
+                                                }
+                                            }
+                                            @if ( item.Kind == ShopItemKind.Cooking )
+                                            {
+                                                <label class="p">@CookingLine( item ). Placed in front of you; paid cash, then bank.</label>
+                                            }
+                                            @if ( drugGear is not null )
+                                            {
+                                                <label class="p">@DrugCatalog.GearLine( item.Path, Connection.Local ). Paid cash, then bank.</label>
+                                                @if ( !DrugCatalog.MayBuy( Data, drugGear ) )
+                                                {
+                                                    <label class="why">@(drugGear.JobTitle) only</label>
+                                                }
+                                            }
+                                            @if ( item.Kind == ShopItemKind.Shipment )
+                                            {
+                                                <label class="p">Shipments out: @GunShipment.CountOwned( Data.SteamId ) / @TradeRules.MaxShipmentsPerPlayer.</label>
+                                            }
+                                            @if ( item.Kind == ShopItemKind.Shelf )
+                                            {
+                                                <label class="p">Shelves owned: @MerchantShelf.CountOwned( Data.SteamId ) / @TradeRules.MaxShelvesPerPlayer. Placed in front of you.</label>
+                                                @if ( !TradeRules.MayOwnShelf( Data ) )
+                                                {
+                                                    <label class="why">Gun dealers and cooks only</label>
+                                                }
+                                            }
+                                            @if ( dealerOnly )
+                                            {
+                                                <label class="why">Gun Dealer only</label>
+                                            }
+                                            @if ( cookOnly )
+                                            {
+                                                <label class="why">Cooks only</label>
+                                            }
+                                        </div>
+                                        <label class="price">@MoneyFormatter.Format( item.Price )</label>
+                                        <div class="btn @(canBuy ? "" : "disabled")" @onclick="@(() => Buy( item ))"><label>Buy</label></div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                        else if ( CurrentTab == "property" )
+                        {
+                            var doors = OwnedDoors;
+                            var refund = doors.Sum( x => x.SaleValue );
+
+                            <div class="prop">
+                                <div class="doors">
+                                    <label class="h4">Doors</label>
+                                    <div class="sellall">
+                                        <label class="g">@DoorSummary( doors.Count )</label>
+                                        <div class="btn @(doors.Count == 0 ? "disabled" : "")" @onclick="@SellAllDoors">
+                                            <label>@SellAllText( doors.Count, refund )</label>
+                                        </div>
+                                    </div>
+                                    <div class="list">
+                                        @foreach ( var door in doors )
+                                        {
+                                            var locked = door.Door.IsValid() && door.Door.IsLocked;
+
+                                            <div class="li">
+                                                <i class="door-icon">@(locked ? "lock" : "lock_open")</i>
+                                                <div class="g">
+                                                    <label class="b">@DoorName( door )</label>
+                                                    <label class="p">@DoorDetail( door )</label>
+                                                </div>
+                                                <label class="cap">@(locked ? "Locked" : "Unlocked")</label>
+                                                <div class="btn ghost" @onclick="@(() => SellDoor( door ))"><label>Sell for @MoneyFormatter.Format( door.SaleValue )</label></div>
+                                            </div>
+                                        }
+                                    </div>
+                                    <div class="doorhint">
+                                        <label>To buy a door, look at it and hold</label>
+                                        <label class="key">E</label>
+                                        <label class="dim">Up to @RoleplayDoor.MaxOwnedPerPlayer doors each.</label>
+                                    </div>
+                                </div>
+
+                                <div class="card share">
+                                    <label class="h4">Prop sharing</label>
+                                    <label class="sub">Who can touch your props. This covers everything you own.</label>
+
+                                    <div class="quick">
+                                        <div class="pr">
+                                            <label class="grow">Everyone in my job (@Data.JobTitle)</label>
+                                            <div class="tog @(Data.PropShareJob ? "on" : "")" @onclick="@ToggleShareJob"><div class="knob"></div></div>
+                                        </div>
+                                        <div class="pr">
+                                            <label class="grow">Steam friends</label>
+                                            <div class="tog @(Data.PropShareFriends ? "on" : "")" @onclick="@ToggleShareFriends"><div class="knob"></div></div>
+                                        </div>
+                                        <div class="pr">
+                                            <label class="grow">Share with government</label>
+                                            <div class="tog @(Data.PropShareGovernment ? "on" : "")" @onclick="@ToggleShareGovernment"><div class="knob"></div></div>
+                                        </div>
+                                        <div class="pr">
+                                            <label class="grow">Also share my cars and media players</label>
+                                            <div class="tog @(Data.PropShareEntities ? "on" : "")" @onclick="@ToggleShareEntities"><div class="knob"></div></div>
+                                        </div>
+                                    </div>
+
+                                    <div class="search">
+                                        <i>search</i>
+                                        <TextEntry class="search-entry" Value:bind="@ShareSearch" Placeholder="Search RP or Steam name" />
+                                    </div>
+
+                                    @{
+                                        var matches = ShareMatches;
+                                        var pages = Math.Max( 1, (matches.Count + SharePageSize - 1) / SharePageSize );
+                                        var page = Math.Clamp( SharePage, 0, pages - 1 );
+                                        var from = page * SharePageSize;
+                                        var rows = matches.Skip( from ).Take( SharePageSize ).ToList();
+                                    }
+
+                                    <div class="list2">
+                                        @foreach ( var other in rows )
+                                        {
+                                            var steamId = other.SteamId;
+                                            var chosen = Data.IsSharingPropsWith( steamId );
+                                            var via = ShareVia( other );
+                                            var isOn = chosen || via is not null;
+
+                                            <div class="pr">
+                                                <div class="who">
+                                                    <label class="nm">@other.DisplayName</label>
+                                                    <label class="jb" style="color: @TextColor( other.CurrentJob )">@other.JobTitle</label>
+                                                    <label class="steam">@(other.Network.Owner?.DisplayName ?? "")</label>
+                                                </div>
+                                                @if ( via is not null )
+                                                {
+                                                    <label class="via">@via</label>
+                                                }
+                                                <div class="tog @(isOn ? "on" : "") @(isOn && !chosen ? "locked" : "")" @onclick="@(() => ToggleShare( steamId, chosen, via ))"><div class="knob"></div></div>
+                                            </div>
+                                        }
+
+                                        @if ( rows.Count == 0 )
+                                        {
+                                            <label class="empty2">@EmptyShareText</label>
+                                        }
+                                    </div>
+
+                                    <div class="pager">
+                                        <label>@PagerText( from, rows.Count, matches.Count )</label>
+                                        <div class="pgbtns">
+                                            <div class="btn ghost small @(page == 0 ? "disabled" : "")" @onclick="@(() => SetSharePage( page - 1, pages ))"><label>Prev</label></div>
+                                            <div class="btn ghost small @(page >= pages - 1 ? "disabled" : "")" @onclick="@(() => SetSharePage( page + 1, pages ))"><label>Next</label></div>
+                                        </div>
+                                    </div>
+
+                                    <label class="admins">Admins can always touch everything.</label>
+                                </div>
+                            </div>
+                        }
+                        else if ( CurrentTab == "laws" )
+                        {
+                            <CityTab />
+                        }
+                        else if ( CurrentTab == "credits" )
+                        {
+                            @* bongo: attributions (Credits.cs; CREDITS.md at the repo root is the same list) *@
+                            <div class="credits">
+                                <label class="intro">@Credits.Intro</label>
+                                @foreach ( var group in Credits.Groups )
+                                {
+                                    <label class="h4">@group.Name</label>
+                                    <div class="list">
+                                        @foreach ( var entry in group.Entries )
+                                        {
+                                            <div class="li credit">
+                                                <div class="g">
+                                                    <label class="b">@entry.Title</label>
+                                                    <label class="by">by @entry.Author</label>
+                                                    <label class="p">@entry.UsedFor</label>
+                                                    @if ( !string.IsNullOrWhiteSpace( entry.Link ) )
+                                                    {
+                                                        <label class="link">@entry.Link</label>
+                                                    }
+                                                </div>
+                                                <label class="lic">@entry.License</label>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                                <label class="outro">@Credits.Footer</label>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="two">
+                                <div class="col">
+                                    <div class="card">
+                                        <label class="h4">Cash</label>
+                                        <div class="kv"><label>On hand</label><label class="v">@MoneyFormatter.Format( Data.Money )</label></div>
+                                        <div class="kv"><label>Salary</label><label class="v">@SalaryText( Salary )</label></div>
+                                        <div class="kv"><label>Next payday</label><label class="v">@(HasPayday ? PaydayText : "None")</label></div>
+                                        <label class="note">@("Dropping and giving money are moving to the hold-C wheel. Until then, use /dropmoney <amount> in chat.")</label>
+                                    </div>
+                                    <div class="card">
+                                        <label class="h4">RP name</label>
+                                        <div class="input">
+                                            <TextEntry @ref="NameEntry" class="name-entry" Placeholder="@Data.DisplayName" />
+                                            <div class="btn" @onclick="@SetName"><label>Set</label></div>
+                                        </div>
+                                        <label class="note">@($"{PlayerData.MinRoleplayNameLength} to {PlayerData.MaxRoleplayNameLength} letters, numbers, spaces, apostrophes, - or _. Also /name in chat.")</label>
+                                    </div>
+                                </div>
+                                <div class="card cmds">
+                                    <label class="h4">Chat commands</label>
+                                    @foreach ( var command in RpChatCommands.Commands )
+                                    {
+                                        <div class="cmd">
+                                            <label class="code">@command.Usage</label>
+                                            <label class="what">@command.Description</label>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    record struct TabInfo( string Id, string Label, string Icon );
+
+    // Laws: the mayor's city (CityTab.razor, docs/jobs-government.md section 6), where the mockup has it.
+    static readonly TabInfo[] Tabs =
+    [
+        new( "jobs", "Jobs", "work" ),
+        new( "shop", "Shop", "shopping_cart" ),
+        new( "property", "Property", "home" ),
+        new( "laws", "Laws", "gavel" ),
+        new( "wallet", "Wallet", "account_balance_wallet" ),
+        new( "credits", "Credits", "info" ), // bongo: attributions (2026-12-14; Credits.cs)
+    ];
+
+    // bongo: "Cooking" (player restaurants, 2026-12-10). A static table: restart the editor after merging a change to it.
+    static readonly string[] ShopSections = ["Weapons", "Ammo", "Printers", "Supplies", "Media", "Cooking", "Drugs", "Trade"];
+    static readonly string[] CategoryOrder = ["Government", "Services", "Commerce", "Civilian", "Criminal"];
+
+    const int SharePageSize = 20;
+    const float FriendCheckSeconds = 5f;
+
+    public static RpMenu Current { get; private set; }
+
+    public bool IsOpen { get; private set; }
+    string CurrentTab = "jobs";
+    string CurrentShopSection = "Weapons";
+    string SelectedJobPath;
+
+    TextEntry NameEntry;
+
+    string _shareSearch = "";
+    int SharePage;
+
+    RealTimeSince _sinceFriendCheck;
+    string _lastFriendReport;
+
+    PlayerData Data => PlayerData.All.FirstOrDefault( x => x.IsValid() && x.IsMe );
+    Player LocalPlayer => Player.FindLocalPlayer();
+
+    int Salary => Data?.CurrentJob?.Salary ?? 0;
+
+    string SalaryEvery
+    {
+        get
+        {
+            var seconds = (int)MathF.Round( RoleplaySystem.SalaryInterval );
+            if ( seconds <= 0 ) return "payday";
+            return seconds % 60 == 0 ? $"{seconds / 60}min" : seconds > 60 ? $"{seconds / 60f:0.#}min" : $"{seconds}s";
+        }
+    }
+
+    float PaydaySeconds => MathF.Max( 0f, (Data?.NextPaydayTime ?? 0f) - Time.Now );
+    bool HasPayday => (Data?.NextPaydayTime ?? 0f) > 0f && RoleplaySystem.SalaryInterval > 0f;
+    float PaydayFraction => HasPayday ? Math.Clamp( 1f - PaydaySeconds / RoleplaySystem.SalaryInterval, 0f, 1f ) : 0f;
+    string PaydayText
+    {
+        get
+        {
+            var total = (int)MathF.Ceiling( PaydaySeconds );
+            return $"{total / 60}:{total % 60:00}";
+        }
+    }
+
+    // ---- jobs ----
+
+    IEnumerable<IGrouping<string, JobDefinition>> JobGroups => JobDefinition.GetAll()
+        .GroupBy( x => string.IsNullOrWhiteSpace( x.Category ) ? "Civilian" : x.Category.Trim() )
+        .OrderBy( x => CategoryRank( x.Key ) );
+
+    static int CategoryRank( string category )
+    {
+        var index = Array.IndexOf( CategoryOrder, category );
+        return index >= 0 ? index : CategoryOrder.Length;
+    }
+
+    JobDefinition SelectedJob => JobDefinition.Get( SelectedJobPath ) ?? Data?.CurrentJob ?? JobDefinition.GetDefault();
+
+    bool IsCurrentJob( JobDefinition job ) => string.Equals( Data?.JobDefinitionPath, job.ResourcePath, StringComparison.OrdinalIgnoreCase );
+
+    bool IsFull( JobDefinition job ) => !IsCurrentJob( job ) && JobManager.IsFull( job );
+
+    // the live number: job slots scale with the players online (JobManager.EffectiveMaxPlayers)
+    static string SlotsText( JobDefinition job ) => JobManager.FormatSlots( job, "∞" );
+
+    static string SalaryText( int salary )
+    {
+        var interval = RoleplaySystem.SalaryInterval;
+        if ( interval <= 0f ) return "Salaries are off";
+
+        var seconds = (int)MathF.Round( interval );
+        var every = seconds % 60 == 0
+            ? (seconds == 60 ? "every minute" : $"every {seconds / 60} minutes")
+            : $"every {seconds} seconds";
+
+        return $"{MoneyFormatter.Format( salary )} {every}";
+    }
+
+    static string HeldBy( JobDefinition job )
+    {
+        var names = PlayerData.All
+            .Where( x => x.IsValid() && string.Equals( x.JobDefinitionPath, job.ResourcePath, StringComparison.OrdinalIgnoreCase ) )
+            .Select( x => x.DisplayName )
+            .OrderBy( x => x, StringComparer.OrdinalIgnoreCase )
+            .ToList();
+
+        if ( names.Count == 0 ) return "Nobody right now";
+        if ( names.Count <= 3 ) return string.Join( ", ", names );
+        return $"{string.Join( ", ", names.Take( 3 ) )} and {names.Count - 3} more";
+    }
+
+    /// <summary>A job colour lifted until it reads as text on the dark glass (the mockup's onDark).</summary>
+    static string TextColor( JobDefinition job )
+    {
+        var color = job?.GetDisplayColor() ?? Color.White;
+        float r = color.r, g = color.g, b = color.b;
+
+        for ( var i = 0; i < 12 && Luminance( r, g, b ) < 0.22f; i++ )
+        {
+            r += (1f - r) * 0.15f;
+            g += (1f - g) * 0.15f;
+            b += (1f - b) * 0.15f;
+        }
+
+        return new Color( r, g, b ).Hex;
+    }
+
+    static float Luminance( float r, float g, float b )
+    {
+        static float Linear( float v ) => v <= 0.03928f ? v / 12.92f : MathF.Pow( (v + 0.055f) / 1.055f, 2.4f );
+        return 0.2126f * Linear( r ) + 0.7152f * Linear( g ) + 0.0722f * Linear( b );
+    }
+
+    /// <summary>Take the job (or start its vote) and close the menu (2026-12-03).</summary>
+    void SelectJob( JobDefinition job )
+    {
+        LocalPlayer?.RequestSetJob( job.ResourcePath );
+        Close();
+    }
+
+    // ---- shop ----
+
+    // only what this player may buy is listed: the gun dealer's stock and prices stay his (2026-12-14: "hide
+    // the weapons if you don't have access to purchase them ... the gun dealer should be allowed to set their own
+    // prices ... and not necessarily have everybody knowing what they cost")
+    IEnumerable<ShopItem> ShopItems => ShopItemsAll.Where( x => ShopCatalog.IsVisible( Data, x ) );
+
+    IEnumerable<ShopItem> ShopItemsAll => CurrentShopSection switch
+    {
+        "Ammo" => ShopCatalog.Ammo,
+        "Printers" => ShopCatalog.Printers,
+        "Supplies" => ShopCatalog.Supplies,
+        "Media" => ShopCatalog.Media,
+        "Cooking" => ShopCatalog.Cooking,
+        "Drugs" => ShopCatalog.Drugs,
+        "Trade" => ShopCatalog.Trade, // bongo: Trade/ (shipments and the merchant shelf, docs/crime-launch-plan.md "Built: E")
+        _ => ShopCatalog.Weapons,
+    };
+
+    /// <summary>How many of this cook gear you have out, against its cap.</summary>
+    static string CookingLine( ShopItem item ) => string.Equals( item.Path, FoodCatalog.CartId, StringComparison.OrdinalIgnoreCase )
+        ? $"Yours out: {CookStation.CountCarts( Connection.Local )} / 1"
+        : $"Crates out: {SupplyCrate.CountOwned( Connection.Local )} / {SupplyCrate.MaxOwnedPerPlayer}";
+
+    void Buy( ShopItem item )
+    {
+        var player = LocalPlayer;
+        if ( !player.IsValid() || !ShopCatalog.CanBuy( Data, item, out _ ) ) return;
+
+        switch ( item.Kind )
+        {
+            case ShopItemKind.Weapon: player.RequestBuyWeapon( item.Path ); break;
+            case ShopItemKind.Ammo: player.RequestBuyAmmo( item.Path ); break;
+            case ShopItemKind.Printer: player.RequestBuyPrinter( item.Path ); break;
+            case ShopItemKind.Supply: player.RequestBuySupply( item.Path ); break;
+            case ShopItemKind.Media: player.RequestBuyMedia( item.Path ); break;
+            case ShopItemKind.Cooking: Data.RequestBuyCookGear( item.Path ); break;
+            case ShopItemKind.Drugs: Data.RequestBuyDrugGear( item.Path ); break;
+            case ShopItemKind.Shipment: player.RequestBuyShipment( item.Path ); break;
+            case ShopItemKind.Shelf: player.RequestBuyShelf(); break;
+        }
+    }
+
+    // ---- property: doors ----
+
+    List<RoleplayDoor> OwnedDoors => Game.ActiveScene is null || Connection.Local is null
+        ? new List<RoleplayDoor>()
+        : Game.ActiveScene.GetAllComponents<RoleplayDoor>()
+            .Where( x => x.IsValid() && x.IsOwnedBy( Connection.Local ) && x.CountsAsOwnedDoor ) // a double door once
+            .OrderBy( x => x.AreaName ?? "" )
+            .ToList();
+
+    static string DoorName( RoleplayDoor door )
+    {
+        var pair = door.OwnedPartner is not null;
+        if ( string.IsNullOrWhiteSpace( door.AreaName ) ) return pair ? "Double door" : "Door";
+        return pair ? $"{door.AreaName} (double door)" : door.AreaName;
+    }
+
+    string DoorDetail( RoleplayDoor door )
+    {
+        var player = LocalPlayer;
+        if ( !player.IsValid() ) return $"Bought for {MoneyFormatter.Format( door.SaleValue )}";
+
+        // world units are inches
+        var metres = (int)MathF.Round( player.WorldPosition.Distance( door.WorldPosition ) * 0.0254f );
+        return $"About {metres} m away";
+    }
+
+    static string DoorWord( int count ) => count == 1 ? "door" : "doors";
+
+    static string DoorSummary( int count ) => count == 0
+        ? "You don't own any doors."
+        : $"You own {count} {DoorWord( count )}. Selling refunds what you paid.";
+
+    static string SellAllText( int count, int refund ) => count == 0
+        ? "Sell all doors"
+        : $"Sell all {count} {DoorWord( count )} (+{MoneyFormatter.Format( refund )})";
+
+    void SellAllDoors()
+    {
+        if ( OwnedDoors.Count == 0 ) return;
+        LocalPlayer?.RequestSellAllDoors();
+    }
+
+    void SellDoor( RoleplayDoor door )
+    {
+        if ( !door.IsValid() ) return;
+        LocalPlayer?.RequestSellDoor( door.GameObject.Id );
+    }
+
+    // ---- property: prop sharing ----
+
+    /// <summary>The search box. Typing starts again from the first page.</summary>
+    string ShareSearch
+    {
+        get => _shareSearch;
+        set
+        {
+            value ??= "";
+            if ( _shareSearch == value ) return;
+
+            _shareSearch = value;
+            SharePage = 0;
+            StateHasChanged();
+        }
+    }
+
+    int OtherPlayerCount => PlayerData.All.Count( x => x.IsValid() && !x.IsMe && x.Network.Owner is not null );
+
+    /// <summary>Everyone else, filtered by RP or Steam name, sorted by RP name.</summary>
+    List<PlayerData> ShareMatches
+    {
+        get
+        {
+            var query = (ShareSearch ?? "").Trim();
+            return PlayerData.All
+                .Where( x => x.IsValid() && !x.IsMe && x.Network.Owner is not null )
+                .Where( x => query.Length == 0
+                    || (x.DisplayName ?? "").Contains( query, StringComparison.OrdinalIgnoreCase )
+                    || (x.Network.Owner?.DisplayName ?? "").Contains( query, StringComparison.OrdinalIgnoreCase ) )
+                .OrderBy( x => x.DisplayName, StringComparer.OrdinalIgnoreCase )
+                .ToList();
+        }
+    }
+
+    /// <summary>Why a player can touch your props without being picked, or null.</summary>
+    string ShareVia( PlayerData other )
+    {
+        var me = Data;
+        if ( !me.IsValid() ) return null;
+
+        if ( me.PropShareJob && string.Equals( other.JobDefinitionPath, me.JobDefinitionPath, StringComparison.OrdinalIgnoreCase ) )
+            return "via job";
+
+        if ( me.PropShareFriends && new Friend( other.SteamId ).IsFriend )
+            return "via Steam friends";
+
+        if ( me.PropShareGovernment && CitySystem.IsGovernment( other ) )
+            return "via government";
+
+        return null;
+    }
+
+    string EmptyShareText => string.IsNullOrWhiteSpace( ShareSearch )
+        ? "Nobody else is on the server."
+        : $"No players match \"{ShareSearch.Trim()}\".";
+
+    string PagerText( int from, int shown, int total ) => total == 0
+        ? $"0 of {OtherPlayerCount}"
+        : $"{from + 1}–{from + shown} of {total}";
+
+    void SetSharePage( int page, int pages )
+    {
+        if ( page < 0 || page >= pages ) return;
+        SharePage = page;
+    }
+
+    void ToggleShare( long steamId, bool chosen, string via )
+    {
+        // Covered by a rule and not picked by hand: the rule decides, so the toggle is locked on.
+        if ( !chosen && via is not null ) return;
+        LocalPlayer?.RequestSetPropShare( steamId, !chosen );
+    }
+
+    void ToggleShareJob()
+    {
+        if ( !Data.IsValid() ) return;
+        LocalPlayer?.RequestSetPropShareJob( !Data.PropShareJob );
+    }
+
+    void ToggleShareGovernment()
+    {
+        if ( !Data.IsValid() ) return;
+        LocalPlayer?.RequestSetPropShareGovernment( !Data.PropShareGovernment );
+    }
+
+    void ToggleShareEntities()
+    {
+        if ( !Data.IsValid() ) return;
+        LocalPlayer?.RequestSetPropShareEntities( !Data.PropShareEntities );
+    }
+
+    void ToggleShareFriends()
+    {
+        var player = LocalPlayer;
+        if ( !Data.IsValid() || !player.IsValid() ) return;
+
+        var share = !Data.PropShareFriends;
+        var ids = share ? FriendIdsOnline() : "";
+        player.RequestSetPropShareFriends( share, ids );
+        _lastFriendReport = share ? ids : null;
+        _sinceFriendCheck = 0;
+    }
+
+    /// <summary>Steam IDs of the local player's Steam friends on the server, sorted, comma separated.</summary>
+    static string FriendIdsOnline() => string.Join( ",", Connection.All
+        .Where( x => x is not null && x != Connection.Local && new Friend( x.SteamId ).IsFriend )
+        .Select( x => (long)x.SteamId )
+        .OrderBy( x => x )
+        .Select( x => x.ToString() ) );
+
+    /// <summary>
+    /// Only this client knows its Steam friends, so while the friends toggle is on, tell the host
+    /// again whenever the set of friends on the server changes (it shares and unshares from that).
+    /// </summary>
+    void ReportFriendsIfChanged()
+    {
+        var data = Data;
+        if ( !data.IsValid() || !data.PropShareFriends )
+        {
+            _lastFriendReport = null;
+            return;
+        }
+
+        if ( _sinceFriendCheck < FriendCheckSeconds ) return;
+        _sinceFriendCheck = 0;
+
+        var player = LocalPlayer;
+        if ( !player.IsValid() ) return;
+
+        var ids = FriendIdsOnline();
+        if ( ids == _lastFriendReport ) return;
+
+        _lastFriendReport = ids;
+        player.RequestSetPropShareFriends( true, ids );
+    }
+
+    // ---- wallet ----
+
+    void SetName()
+    {
+        var name = NameEntry?.Text;
+        if ( string.IsNullOrWhiteSpace( name ) )
+            return;
+
+        LocalPlayer?.RequestSetRpName( name );
+        NameEntry.Text = "";
+    }
+
+    // ---- staff ----
+
+    void TogglePlayAsVisitor()
+    {
+        if ( Data.IsValid() && Data.IsStaffMember )
+            Data.RequestPlayAsVisitor( !Data.PlayingAsVisitor );
+    }
+
+    // ---- open and close ----
+
+    protected override void OnEnabled()
+    {
+        base.OnEnabled();
+        Current = this;
+    }
+
+    protected override void OnDisabled()
+    {
+        base.OnDisabled();
+        if ( Current == this ) Current = null;
+    }
+
+    protected override void OnUpdate()
+    {
+        // bongo: the "RpMenu" action (M by default) is bound in ProjectSettings/Input.config, so players can rebind it.
+        // Not an F-key: F1-F12 never reach the game, in the editor or the Steam client (2026-12-01).
+        if ( InputFocus.Current is not TextEntry && Input.Pressed( "RpMenu" ) )
+            Toggle();
+
+        if ( IsOpen && Input.EscapePressed )
+        {
+            Input.EscapePressed = false;
+            Close();
+        }
+
+        if ( IsOpen && !Data.IsValid() )
+            Close();
+
+        ReportFriendsIfChanged();
+    }
+
+    public void Toggle()
+    {
+        if ( IsOpen ) Close();
+        else Open();
+    }
+
+    public void Open()
+    {
+        if ( !Data.IsValid() ) return;
+
+        IsOpen = true;
+        SelectedJobPath ??= Data.JobDefinitionPath;
+
+        // bongo: a cook's shop opens on his gear, once per time he takes the job (we couldn't find the stove or the produce)
+        if ( FoodCatalog.IsCook( Data ) && _shopDefaultedFor != Data.JobDefinitionPath )
+        {
+            _shopDefaultedFor = Data.JobDefinitionPath;
+            CurrentShopSection = "Cooking";
+        }
+        // bongo: likewise a Weed Grower's or Meth Cook's opens on his gear (Drugs/DrugCatalog.cs)
+        else if ( DrugCatalog.MakesDrugs( Data ) && _shopDefaultedFor != Data.JobDefinitionPath )
+        {
+            _shopDefaultedFor = Data.JobDefinitionPath;
+            CurrentShopSection = "Drugs";
+        }
+        // bongo: a gun dealer's opens on Trade (shipments and the shelf), the same way
+        else if ( ShopCatalog.IsGunDealer( Data ) && _shopDefaultedFor != Data.JobDefinitionPath )
+        {
+            _shopDefaultedFor = Data.JobDefinitionPath;
+            CurrentShopSection = "Trade";
+        }
+        else if ( !FoodCatalog.IsCook( Data ) && !DrugCatalog.MakesDrugs( Data ) && !ShopCatalog.IsGunDealer( Data ) )
+        {
+            _shopDefaultedFor = null;
+        }
+
+        StateHasChanged();
+    }
+
+    string _shopDefaultedFor;
+
+    public void Close()
+    {
+        IsOpen = false;
+        StateHasChanged();
+    }
+
+    [ConCmd( "rp_menu", Help = "Open or close the roleplay menu (M)." )]
+    static void ToggleCommand() => Current?.Toggle();
+
+    protected override int BuildHash()
+    {
+        if ( !IsOpen || !Data.IsValid() ) return HashCode.Combine( IsOpen );
+
+        var players = 0;
+        foreach ( var data in PlayerData.All )
+            players = HashCode.Combine( players, data.JobDefinitionPath, data.DisplayName );
+
+        var tab = 0;
+        if ( CurrentTab == "property" )
+        {
+            var player = LocalPlayer;
+            foreach ( var door in OwnedDoors )
+            {
+                var metres = player.IsValid() ? (int)(player.WorldPosition.Distance( door.WorldPosition ) * 0.0254f) : 0;
+                tab = HashCode.Combine( tab, door.GameObject.Id, door.Door.IsValid() && door.Door.IsLocked, door.SaleValue, metres );
+            }
+
+            tab = HashCode.Combine( tab, Data.PropShareIds, Data.PropShareJob, Data.PropShareFriends, HashCode.Combine( Data.PropShareGovernment, Data.PropShareEntities ), ShareSearch, SharePage, Connection.All.Count() );
+        }
+        else if ( CurrentTab == "shop" )
+        {
+            tab = HashCode.Combine( CurrentShopSection, MoneyPrinter.CountOwned( Connection.Local ), Data.FirstAidKits, HashCode.Combine( MediaRadio.CountOwned( Data.SteamId ), MediaTv.CountOwned( Data.SteamId ) ),
+                CurrentShopSection == "Cooking" ? HashCode.Combine( CookStation.CountCarts( Connection.Local ), SupplyCrate.CountOwned( Connection.Local ), Data.LocalBankBalance ) : 0,
+                CurrentShopSection == "Drugs" ? HashCode.Combine( WeedPot.CountOwned( Connection.Local ), GrowLight.CountOwned( Connection.Local ), MethLab.CountOwned( Connection.Local ), Data.LocalBankBalance, GrowBed.CountOwned( Connection.Local ), WaterReservoir.CountOwned( Connection.Local ), GrowBed.Price ) : 0,
+                CurrentShopSection == "Trade" ? HashCode.Combine( GunShipment.CountOwned( Data.SteamId ), MerchantShelf.CountOwned( Data.SteamId ), TradeRules.ShipmentSize, TradeRules.ShipmentUnitPrice, TradeRules.ShelfPrice ) : 0 );
+        }
+        else if ( CurrentTab == "jobs" )
+        {
+            tab = HashCode.Combine( SelectedJobPath );
+        }
+
+        var pay = HashCode.Combine( Salary, (int)PaydaySeconds );
+        var staff = HashCode.Combine( Data.IsStaffMember, Data.PlayingAsVisitor );
+        return HashCode.Combine( CurrentTab, Data.Money, Data.JobDefinitionPath, Data.DisplayName, pay, players, tab, staff );
+    }
+}

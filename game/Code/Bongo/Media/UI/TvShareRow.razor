@@ -1,0 +1,118 @@
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Bongo.Media.UI
+@inherits Panel
+
+@*
+    bongo: the TV panel's screen share row (docs/media-radios-tvs.md, "Built: screen share (spike-ready)"). Shown only
+    when the server has a relay (bongo.media.share_relay) and this player may share to this TV (its owner; staff only
+    unless bongo.media.share_everyone), or when a share is on. Styled from TvPanel.razor.scss (.section, .btn, .hint)
+    plus TvShareRow.razor.scss. The host answers in the panel's status line (MediaTv.Share.cs).
+*@
+
+<root>
+    @if ( Tv.IsValid() && Visible )
+    {
+        <div class="section-row">
+            <label class="section">Share your screen</label>
+            @if ( Tv.ShareState == TvShareState.Live )
+            {
+                <div class="live"><div class="dot"></div><label>LIVE</label></div>
+            }
+        </div>
+
+        @if ( !Tv.IsSharing )
+        {
+            <div class="mine">
+                <div class="btn" @onclick="@Start"><i>screen_share</i><label>Share my screen</label></div>
+            </div>
+            <label class="hint">@StartNote</label>
+        }
+        else if ( Tv.IsMyShare )
+        {
+            <div class="mine">
+                @if ( Tv.ShareState == TvShareState.Waiting && HasLink )
+                {
+                    <div class="btn ghost small" @onclick="@OpenAgain"><i>open_in_new</i><label>Open the share page again</label></div>
+                    <div class="btn ghost small" @onclick="@CopyLink"><i>content_copy</i><label>@(_copied ? "Link copied" : "Copy link")</label></div>
+                }
+                <div class="grow"></div>
+                <div class="btn small" @onclick="@Stop"><i>stop_screen_share</i><label>@(Tv.ShareState == TvShareState.Live ? "Stop sharing" : "Cancel")</label></div>
+            </div>
+            <label class="hint">@MyShareNote</label>
+        }
+        else
+        {
+            <div class="mine">
+                <label class="who">@OtherShareNote</label>
+                <div class="grow"></div>
+                @if ( CanControl )
+                {
+                    <div class="btn ghost small" @onclick="@Stop"><i>stop_screen_share</i><label>Stop it</label></div>
+                }
+            </div>
+        }
+    }
+</root>
+
+@code
+{
+    public MediaTv Tv { get; set; }
+
+    /// <summary>The TV panel's answer to "may this player change the TV" (owner, prop-sharing friends, staff).</summary>
+    public bool CanControl { get; set; }
+
+    bool MayStart => MediaShare.LocalMayShare && (Tv.IsMine || Staff.LocalIsStaff);
+
+    bool Visible => Tv.IsSharing || MayStart;
+
+    bool HasLink => MediaShareSystem.LastLinks.ContainsKey( Tv.GameObject.Id );
+
+    string StartNote => $"Puts a window from your computer on this {Tv.KindName}, a few seconds behind. Your browser opens; pick the window there. Viewers still choose Watch.";
+
+    string MyShareNote => Tv.ShareState == TvShareState.Live
+        ? "You're live. It's muted for you here so it doesn't echo. Stop it here or on the page in your browser."
+        : "Waiting for you to pick a window in your browser. Firefox shares a tiny picture: Copy link and paste it into Chrome or Edge.";
+
+    string OtherShareNote => $"{Tv.SharerName ?? "Someone"} {(Tv.ShareState == TvShareState.Live ? "is sharing their screen." : "is about to share their screen.")}";
+
+    void Start()
+    {
+        if ( !Tv.IsValid() ) return;
+        Tv.RequestShareStart();
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    void Stop()
+    {
+        if ( !Tv.IsValid() ) return;
+        Tv.RequestShareStop();
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    bool _copied;
+
+    /// <summary>
+    /// bongo: the share link on the clipboard, to paste into another browser (2026-12-13: his default is Firefox,
+    /// which shares a tiny picture; share.html strips the token from the address bar, so it can't be copied from there).
+    /// </summary>
+    void CopyLink()
+    {
+        if ( !Tv.IsValid() || !MediaShareSystem.LastLinks.TryGetValue( Tv.GameObject.Id, out var url ) ) return;
+        Clipboard.SetText( url );
+        _copied = true;
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    void OpenAgain()
+    {
+        if ( !Tv.IsValid() || !MediaShareSystem.LastLinks.TryGetValue( Tv.GameObject.Id, out var url ) ) return;
+        Game.Overlay.OpenUrl( url );
+    }
+
+    protected override int BuildHash()
+    {
+        if ( !Tv.IsValid() ) return 0;
+        return HashCode.Combine( Tv, Tv.ShareState, Tv.SharerName, Tv.IsMyShare, HasLink, MayStart, CanControl, _copied );
+    }
+}

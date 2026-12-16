@@ -1,0 +1,101 @@
+// bongo: law HUD styles, top centre. The WANTED banner is the Civic v2 one (docs/mockups/civic-v2.html,
+// final rules: 12px corners, see-through red glass, no dot). Tokens match RpHud.razor.scss. The root
+// stays transparent (a PanelComponent's root always paints); only the inner elements are styled.
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+
+LawHud {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;
+    font-family: Poppins;
+    color: $text;
+
+    .banner {
+        margin-top: 26px;
+        flex-direction: row;
+        align-items: center;
+        gap: 14px;
+        padding: 8px 18px;
+        border-radius: 12px;
+        overflow: hidden;
+        backdrop-filter: blur(22px);
+        box-shadow: 0px 8px 24px rgba(0, 0, 0, 0.25);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+
+        .t {
+            font-size: 17px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .sep {
+            width: 1px;
+            height: 22px;
+            background-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .r {
+            font-size: 15px;
+            white-space: nowrap;
+        }
+
+        .time {
+            font-size: 18px;
+            font-weight: 700;
+            padding-left: 6px;
+        }
+
+        .drain {
+            position: absolute;
+            left: 0px;
+            bottom: 0px;
+            height: 3px;
+        }
+
+        &.wanted {
+            background-color: rgba(110, 12, 24, 0.62);
+            border: 1px solid rgba(255, 110, 120, 0.5);
+
+            .r { color: rgba(255, 230, 232, 0.9); }
+            .drain { background-color: #ff8c96; }
+        }
+
+        &.jail {
+            background-color: rgba(16, 20, 28, 0.54);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+
+            .r { color: $dim; }
+            .drain { background-color: rgba(255, 255, 255, 0.75); }
+        }
+    }
+
+    // police: how many are wanted, smaller than the banner
+    .chip {
+        margin-top: 26px;
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 12px;
+        border-radius: 10px;
+        background-color: rgba(16, 20, 28, 0.54);
+        backdrop-filter: blur(22px);
+        border: 1px solid rgba(255, 110, 120, 0.45);
+        box-shadow: 0px 8px 24px rgba(0, 0, 0, 0.2);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+        font-size: 14px;
+        font-weight: 600;
+        color: $dim;
+
+        .n {
+            color: #ff8a94;
+            font-weight: 700;
+        }
+    }
+}

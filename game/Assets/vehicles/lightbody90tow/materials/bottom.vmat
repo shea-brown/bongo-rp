@@ -1,0 +1,12 @@
+Layer0
+{
+	shader "shaders/complex.shader_c"
+
+	F_METALNESS_TEXTURE 1
+
+	TextureColor "vehicles/lightbody90tow/textures/UCB_BOTTOM_DIF.jpg"
+	TextureAmbientOcclusion "materials/default/default_ao.tga"
+	TextureNormal "materials/default/default_normal.tga"
+	TextureRoughness "vehicles/lightbody90tow/textures/UCB_BOTTOM_rough.jpg"
+	TextureMetalness "vehicles/lightbody90tow/textures/UCB_BOTTOM_met.jpg"
+}

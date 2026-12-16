@@ -1,0 +1,42 @@
+{
+  "RootObject": {
+    "__guid": "05cfe166-d6a9-4ad6-a206-15ecbcefadbb",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "media_radio",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "MediaSpawnEntity",
+        "__guid": "3020ca20-78e5-45d8-bdf9-dc312e504146",
+        "__enabled": true,
+        "Flags": 0,
+        "Kind": "Radio"
+      }
+    ],
+    "Children": [],
+    "__properties": {
+      "NetworkInterpolation": true,
+      "TimeScale": 1,
+      "WantsSystemScene": true,
+      "Metadata": {}
+    },
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "MenuPath": null,
+  "MenuIcon": null,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

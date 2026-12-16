@@ -1,0 +1,401 @@
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Bongo.Media.UI
+@inherits PanelComponent
+
+@*
+    bongo: the in-game browser for TVs and radios (docs/media-radios-tvs.md, "Built: in-game browser").
+    2026-12-10: "I think i want to do an integrated web browser for the media so that people don't have to tab out of
+    the game". Opened by Browse in the TV or radio panel; one at a time, on this player's screen only. A WebPanel (the
+    engine's limited Steam browser surface) under an address bar with back, forward, reload and quick links. "Play on
+    this TV / radio" sends the page's link through the panel's usual host request (MediaTv.RequestLink,
+    MediaSpeaker.RequestDirectoryStation: same checks, cooldown and log), closes the browser so the page doesn't play
+    twice, and goes back to the TV or radio panel, which shows the host's answer. Closing disposes the page (the
+    WebPanel's OnDeleted). The page's own sound is flat 2D at full page volume (the engine can't place web audio).
+    Keys: the page (or the address bar) always holds the focus while open, so typing never reaches the game. Esc, the
+    close button, or a right click outside the page closes it. The root stays transparent (a PanelComponent's root
+    always paints).
+*@
+
+<root class="@(IsOpen ? "open" : "")">
+    @if ( IsOpen )
+    {
+        <div class="shade" @onmousedown=@(( PanelEvent e ) => CloseOnRightClick( e ))></div>
+        <div class="browser" @onmousedown=@(( PanelEvent e ) => CloseOnRightClick( e ))>
+            <div class="head">
+                <i>travel_explore</i>
+                <div class="titles">
+                    <label class="title">@WindowTitle</label>
+                    <label class="sub">Only you see and hear this page. Turn the page's own sound down if it's loud.</label>
+                </div>
+                <div class="grow"></div>
+                <div class="close" @onclick="@CloseToPanel"><i>close</i></div>
+            </div>
+
+            <div class="bar">
+                <div class="nav @(CanBack ? "" : "off")" @onclick="@Back"><i>arrow_back</i></div>
+                <div class="nav @(CanForward ? "" : "off")" @onclick="@Forward"><i>arrow_forward</i></div>
+                <div class="nav" @onclick="@Reload"><i>refresh</i></div>
+                <TextEntry @ref="AddressEntry" class="address" Placeholder="@AddressHint" MaxLength="@(512)" onsubmit="@SubmitAddress" />
+                <div class="btn ghost small" @onclick="@SubmitAddress"><label>Go</label></div>
+            </div>
+
+            <div class="quick">
+                @foreach ( var link in QuickLinks )
+                {
+                    var go = link;
+                    <div class="btn ghost small" @onclick="@(() => OpenQuickLink( go.Url ))"><label>@go.Label</label></div>
+                }
+                <div class="grow"></div>
+                @if ( !string.IsNullOrEmpty( _addressError ) )
+                {
+                    <label class="error">@_addressError</label>
+                }
+            </div>
+
+            <div class="page">
+                <label class="loading">Loading the page...</label>
+                <WebPanel @ref="View" class="view" />
+            </div>
+
+            <div class="play-row">
+                <div class="what">
+                    <label class="name">@PageLabel</label>
+                    <label class="why @(_check.CanPlay ? "ok" : "")">@_check.Note</label>
+                </div>
+                <div class="btn play @(_check.CanPlay ? "ready" : "off")" @onclick="@PlayHere">
+                    <i>@(IsTv ? "tv" : "radio")</i>
+                    <label>@(IsTv ? "Play on this TV" : "Play on this radio")</label>
+                </div>
+            </div>
+
+            <div class="foot">
+                <label class="note">Copy and paste don't work inside the page (the engine blocks them); the address bar takes typing.</label>
+                <label class="key">Esc</label>
+                <label class="to-close">or right click outside the page to close</label>
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    /// <summary>Walking further than this from the TV or radio closes the browser (the panels' own distance).</summary>
+    const float CloseDistance = 260f;
+
+    const int MaxHistory = 50;
+
+    /// <summary>A URL change this soon after our own navigation is its redirect, not a new page.</summary>
+    const float RedirectWindow = 3f;
+
+    public static MediaBrowser Current { get; private set; }
+
+    public bool IsOpen { get; private set; }
+
+    enum Nav { None, New, Replace }
+
+    MediaTv _tv;
+    MediaSpeaker _speaker;
+    WebPanel View;
+    TextEntry AddressEntry;
+
+    // this player's pages for one TV or radio, kept while the browser is closed so Browse goes back where they were
+    GameObject _sessionFor;
+    readonly List<string> _history = new();
+    int _index = -1;
+
+    string _startUrl;
+    Nav _pending;
+    RealTimeSince _sincePending;
+    string _seenUrl;
+    string _seenTitle;
+    string _addressError;
+    MediaBrowserPlayCheck _check = MediaBrowserPlayCheck.No( "Loading..." );
+    RealTimeSince _sinceClosed = 10f;
+
+    bool IsTv => _tv.IsValid();
+
+    MediaBrowserKind Kind => IsTv ? MediaBrowserKind.Tv : MediaBrowserKind.Radio;
+
+    string WindowTitle => IsTv ? "Find something for the TV" : "Find a stream for the radio";
+
+    string AddressHint => IsTv ? "Search YouTube, or type an address" : "Search Radio Browser, or type an address";
+
+    List<(string Label, string Url)> QuickLinks => MediaBrowserLinks.QuickLinks( Kind );
+
+    bool CanBack => _index > 0;
+
+    bool CanForward => _index >= 0 && _index < _history.Count - 1;
+
+    string PageLabel => !string.IsNullOrWhiteSpace( _seenTitle ) ? _seenTitle
+        : !string.IsNullOrWhiteSpace( _seenUrl ) ? _seenUrl : "Loading...";
+
+    Vector3? TargetPosition => _tv.IsValid() ? _tv.WorldPosition : _speaker.IsValid() ? _speaker.SoundPosition : null;
+
+    /// <summary>Browse in the TV panel.</summary>
+    public static void OpenFor( MediaTv tv ) => Current?.OpenOn( tv, null );
+
+    /// <summary>Browse in the radio panel (radios and car radios).</summary>
+    public static void OpenFor( MediaSpeaker speaker ) => Current?.OpenOn( null, speaker );
+
+    void OpenOn( MediaTv tv, MediaSpeaker speaker )
+    {
+        var target = tv.IsValid() ? tv.GameObject : speaker.IsValid() ? speaker.GameObject : null;
+        if ( target is null || _sinceClosed < 0.25f ) return;
+
+        // one media window at a time: the panel comes back when the browser closes
+        if ( TvPanel.Current is { IsOpen: true } tvPanel ) tvPanel.Close();
+        if ( MediaPanel.Current is { IsOpen: true } radioPanel ) radioPanel.Close();
+
+        if ( _sessionFor != target )
+        {
+            _history.Clear();
+            _index = -1;
+            _sessionFor = target;
+        }
+
+        _tv = tv.IsValid() ? tv : null;
+        _speaker = _tv is null ? speaker : null;
+        _startUrl = _index >= 0 && _index < _history.Count ? _history[_index] : MediaBrowserLinks.StartPage( Kind );
+        _seenUrl = null;
+        _seenTitle = null;
+        _addressError = null;
+        _check = MediaBrowserPlayCheck.No( "Loading..." );
+        View = null;
+        IsOpen = true;
+        StateHasChanged();
+    }
+
+    /// <summary>Closes the browser; the page is disposed with its panel. Silenced first, so nothing plays on.</summary>
+    public void Close()
+    {
+        if ( !IsOpen ) return;
+
+        if ( View?.Surface is { } surface ) surface.InBackgroundMode = true;
+
+        IsOpen = false;
+        View = null;
+        _startUrl = null;
+        _pending = Nav.None;
+        _sinceClosed = 0;
+        if ( InputFocus.Current is not null ) InputFocus.Clear();
+        StateHasChanged();
+    }
+
+    /// <summary>The close button and Esc: back to the TV or radio panel it came from.</summary>
+    void CloseToPanel()
+    {
+        var tv = _tv;
+        var speaker = _speaker;
+        Close();
+        ReopenPanel( tv, speaker );
+    }
+
+    static void ReopenPanel( MediaTv tv, MediaSpeaker speaker )
+    {
+        if ( tv.IsValid() ) TvPanel.Open( tv );
+        else if ( speaker.IsValid() ) MediaPanel.Open( speaker );
+    }
+
+    void CloseOnRightClick( PanelEvent e )
+    {
+        if ( e is not MousePanelEvent mouse || mouse.MouseButton != MouseButtons.Right ) return;
+
+        // the page stops its own clicks (WebPanel), so a right click that gets here was outside it
+        CloseToPanel();
+    }
+
+    // ---- navigation ----
+
+    void Navigate( string url, Nav kind )
+    {
+        var surface = View?.Surface;
+        if ( surface is null || string.IsNullOrWhiteSpace( url ) ) return;
+
+        _addressError = null;
+        _pending = kind;
+        _sincePending = 0;
+        surface.Url = url;
+        StateHasChanged();
+    }
+
+    void SubmitAddress()
+    {
+        if ( !MediaBrowserLinks.TryAddress( AddressEntry?.Text, Kind, out var url, out var reason ) )
+        {
+            _addressError = reason;
+            StateHasChanged();
+            return;
+        }
+
+        Navigate( url, Nav.New );
+        View?.Focus();
+    }
+
+    void OpenQuickLink( string url )
+    {
+        Navigate( url, Nav.New );
+        View?.Focus();
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    void Back()
+    {
+        if ( !CanBack ) return;
+        _index--;
+        Navigate( _history[_index], Nav.Replace );
+    }
+
+    void Forward()
+    {
+        if ( !CanForward ) return;
+        _index++;
+        Navigate( _history[_index], Nav.Replace );
+    }
+
+    void Reload()
+    {
+        var url = _index >= 0 && _index < _history.Count ? _history[_index] : View?.Surface?.Url;
+        if ( !string.IsNullOrWhiteSpace( url ) ) Navigate( url, Nav.Replace );
+    }
+
+    /// <summary>
+    /// The surface has no history of its own, so this keeps one: a new address is a new entry (forward ones dropped),
+    /// a redirect or a back/forward replaces the current one. In-page navigation counts as new: YouTube's clicks change
+    /// the surface's Url too (checked 2026-12-10).
+    /// </summary>
+    void OnUrlChanged( string url )
+    {
+        if ( string.IsNullOrWhiteSpace( url ) )
+        {
+            // the engine refused the address (Steam's sites, local or IP addresses): it leaves the surface on no url
+            // (checked 2026-12-10). Before the first page there's no url yet either; that's not a refusal.
+            if ( !string.IsNullOrWhiteSpace( _seenUrl ) )
+                _addressError = "That page doesn't open in game browsers (Steam's own sites and local addresses don't).";
+            return;
+        }
+
+        var ours = _pending != Nav.None && _sincePending < RedirectWindow;
+        if ( ours && _pending == Nav.Replace && _index >= 0 && _index < _history.Count )
+        {
+            _history[_index] = url;
+        }
+        else if ( _index >= 0 && _index < _history.Count && _history[_index] == url )
+        {
+            // the same page again (a reload)
+        }
+        else
+        {
+            if ( _index < _history.Count - 1 ) _history.RemoveRange( _index + 1, _history.Count - _index - 1 );
+            _history.Add( url );
+            if ( _history.Count > MaxHistory ) _history.RemoveAt( 0 );
+            _index = _history.Count - 1;
+        }
+
+        // whatever the first change was, the rest of this navigation's chain (redirects) replaces it
+        if ( ours ) _pending = Nav.Replace;
+    }
+
+    // ---- playing it ----
+
+    void PlayHere()
+    {
+        if ( !_check.CanPlay ) return;
+
+        var tv = _tv;
+        var speaker = _speaker;
+        var check = _check;
+
+        // next time Browse opens on the page before this one (the results it came from), not the one now playing
+        if ( _index > 0 ) _index--;
+
+        Close();
+        Sound.Play( "sounds/ui/ui.select.sound" );
+
+        if ( tv.IsValid() )
+        {
+            TvPanel.Open( tv );
+            tv.RequestLink( check.Url );
+        }
+        else if ( speaker.IsValid() )
+        {
+            MediaPanel.Open( speaker );
+            speaker.RequestDirectoryStation( check.Url, check.Title ?? "" );
+        }
+    }
+
+    // ---- per frame ----
+
+    protected override void OnEnabled()
+    {
+        base.OnEnabled();
+        Current = this;
+    }
+
+    protected override void OnDisabled()
+    {
+        base.OnDisabled();
+        Close();
+        if ( Current == this ) Current = null;
+    }
+
+    protected override void OnUpdate()
+    {
+        if ( !IsOpen ) return;
+
+        if ( Input.EscapePressed )
+        {
+            Input.EscapePressed = false;
+            CloseToPanel();
+            return;
+        }
+
+        var player = Player.FindLocalPlayer();
+        var at = TargetPosition;
+        if ( at is null || !player.IsValid() || player.Health <= 0 || player.IsDowned || player.WorldPosition.Distance( at.Value ) > CloseDistance )
+        {
+            Close();
+            return;
+        }
+
+        // something else opened a media panel (a /music answer): it wins
+        if ( TvPanel.Current is { IsOpen: true } || MediaPanel.Current is { IsOpen: true } )
+        {
+            Close();
+            return;
+        }
+
+        var surface = View?.Surface;
+        if ( surface is null ) return;
+
+        if ( _startUrl is not null )
+        {
+            var start = _startUrl;
+            _startUrl = null;
+            Navigate( start, _index >= 0 ? Nav.Replace : Nav.New );
+        }
+
+        // keys go to the page unless the address bar has them, never to the game
+        if ( InputFocus.Current is null ) View.Focus();
+
+        var url = surface.Url;
+        var title = surface.PageTitle;
+        if ( url == _seenUrl && title == _seenTitle ) return;
+
+        if ( url != _seenUrl ) OnUrlChanged( url );
+        _seenUrl = url;
+        _seenTitle = title;
+        _check = IsTv ? MediaBrowserLinks.ForTv( url, Staff.LocalIsStaff ) : MediaBrowserLinks.ForRadio( url, title );
+
+        if ( AddressEntry is not null && InputFocus.Current != AddressEntry && !string.IsNullOrEmpty( url ) )
+            AddressEntry.Text = url;
+
+        StateHasChanged();
+    }
+
+    protected override int BuildHash()
+    {
+        if ( !IsOpen ) return HashCode.Combine( IsOpen );
+        return HashCode.Combine( IsOpen, _tv, _speaker, _seenUrl, _seenTitle, _index, _history.Count, HashCode.Combine( _addressError, _check ) );
+    }
+}

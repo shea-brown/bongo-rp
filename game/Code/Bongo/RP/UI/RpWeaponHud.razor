@@ -1,0 +1,99 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: Civic ammo box (bottom right) and weapon selector (left of it, shown only while picking, like
+    Sandbox's), from docs/mockups/civic-v2.html. Sandbox's painted ammo and selector are hidden by
+    RpHudVisibility; their Inventory component still handles the keys and the wheel (read via Inventory.Bongo.cs).
+*@
+
+<root>
+    @if ( ShowSelector )
+    {
+        <div class="selector">
+            @for ( var i = 0; i < SlotCount; i++ )
+            {
+                var bucket = Bucket( i );
+                var open = Selected.IsValid() && Selected.Slot == i;
+                <div class="slot glass @(open ? "open" : "") @(bucket.Count == 0 ? "empty" : "")">
+                    <label class="n">@(i + 1)</label>
+                    @if ( open )
+                    {
+                        @foreach ( var weapon in bucket )
+                        {
+                            <label class="item @(weapon == Selected ? "current" : "")">@NameOf( weapon )</label>
+                        }
+                    }
+                    else
+                    {
+                        <label class="w">@(bucket.Count == 0 ? "" : NameOf( bucket[0] ))</label>
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    @if ( ShowAmmo )
+    {
+        <div class="ammo glass">
+            <div class="left">
+                <label class="name">@NameOf( Weapon )</label>
+                @if ( Weapon.UsesClips && Weapon.ClipMaxSize > 0 && Weapon.ClipMaxSize <= 60 )
+                {
+                    <div class="pips">
+                        @for ( var i = 0; i < Weapon.ClipMaxSize; i++ )
+                        {
+                            <div class="pip @(i < Weapon.Clip1 ? "" : "spent")"></div>
+                        }
+                    </div>
+                }
+            </div>
+            <div class="count">
+                @if ( Weapon.UsesClips )
+                {
+                    <label class="clip">@Weapon.Clip1</label>
+                    <label class="reserve">/ @Weapon.Ammo1</label>
+                }
+                else
+                {
+                    <label class="clip">@Weapon.Ammo1</label>
+                }
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    Player LocalPlayer => Player.FindLocalPlayer();
+    PlayerInventory LocalInventory => LocalPlayer?.GetComponent<PlayerInventory>();
+    BaseCombatWeapon Weapon => LocalInventory?.ActiveWeapon;
+    Sandbox.Inventory Selector => Scene.Get<Sandbox.Inventory>();
+    BaseCombatWeapon Selected => Selector?.BongoSelected;
+
+    HudElement PlayerHidden => GamePreferences.HiddenHud | (LocalPlayer?.HiddenHud ?? HudElement.None);
+    bool MenuOpen => SpawnMenuHost.IsOpen && SpawnMenuHost.GetActiveMode() is not ContextMenuHost;
+
+    // the vehicle panel takes this corner while driving, and the phone while it's up
+    bool ShowAmmo => Weapon.IsValid() && Weapon.UsesAmmo && (PlayerHidden & HudElement.Ammo) == 0 && !MenuOpen && !Bongo.Vehicles.VehicleHud.IsShowing && !Bongo.Vehicles.FuelPumpHud.IsShowing && !RpPhone.IsUp;
+    bool ShowSelector => Selected.IsValid() && LocalInventory.IsValid() && (PlayerHidden & HudElement.Inventory) == 0 && !MenuOpen;
+
+    int SlotCount => Math.Clamp( LocalInventory?.MaxSlots ?? 0, 0, 9 );
+
+    List<BaseCombatWeapon> Bucket( int slot ) => LocalInventory?.Weapons.Where( x => x.IsValid() && x.Slot == slot ).ToList() ?? new();
+
+    static string NameOf( BaseCombatWeapon weapon )
+    {
+        var raw = weapon?.DisplayName ?? "";
+        return !string.IsNullOrEmpty( raw ) && raw.StartsWith( '#' ) ? Game.Language.GetPhrase( raw[1..] ) : raw;
+    }
+
+    protected override int BuildHash()
+    {
+        var ammo = ShowAmmo ? HashCode.Combine( Weapon, Weapon.Clip1, Weapon.Ammo1, Weapon.ClipMaxSize ) : 0;
+        var selector = ShowSelector ? HashCode.Combine( Selected, LocalInventory.Weapons.Count() ) : 0;
+        return HashCode.Combine( ammo, selector );
+    }
+}

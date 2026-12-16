@@ -1,0 +1,42 @@
+// bongo: the "playing as visitor" badge, top left. Civic v2 glass like the law banner (LawHud.razor.scss):
+// see-through, 12px corners, no pulsing. The root stays transparent; only .badge is styled.
+
+VisitorBadge {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    font-family: Poppins;
+    color: #f5f7fa;
+
+    .badge {
+        position: absolute;
+        left: 24px;
+        top: 24px;
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        padding: 7px 14px;
+        border-radius: 12px;
+        background-color: rgba(150, 90, 10, 0.6);
+        border: 1px solid rgba(255, 190, 90, 0.55);
+        backdrop-filter: blur(22px);
+        box-shadow: 0px 8px 24px rgba(0, 0, 0, 0.25);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+
+        i { font-size: 20px; }
+
+        .t {
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .h {
+            font-size: 13px;
+            color: rgba(255, 240, 220, 0.8);
+        }
+    }
+}

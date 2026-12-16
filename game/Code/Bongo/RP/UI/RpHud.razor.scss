@@ -1,0 +1,287 @@
+// bongo: Civic HUD styles (docs/mockups/civic-v2.html). Poppins everywhere, see-through frosted glass,
+// rounded corners throughout. Sizes are at 1080p; the screen panel scales them.
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+$faint: rgba(236, 241, 248, 0.42);
+$hp: #ff6170;
+$ar: #6db6ff;
+$cash: #6ff0b0;
+$accent: #8fd9ff;
+
+RpHud {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    font-family: Poppins;
+    color: $text;
+
+    .glass {
+        background-color: rgba(16, 20, 28, 0.54);
+        backdrop-filter: blur(22px);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.28);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+    }
+
+    .key {
+        min-width: 27px;
+        height: 27px;
+        padding: 0px 7px;
+        border-radius: 6px;
+        background-color: rgba(255, 255, 255, 0.92);
+        color: #12151b;
+        font-size: 15px;
+        font-weight: 700;
+        justify-content: center;
+        align-items: center;
+        text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+    }
+
+    .bar {
+        height: 6px;
+        border-radius: 99px;
+        background-color: rgba(255, 255, 255, 0.14);
+        overflow: hidden;
+
+        .fill {
+            height: 100%;
+            border-radius: 99px;
+        }
+    }
+
+    // ---- the dock, bottom left ----
+    .dock {
+        position: absolute;
+        left: 38px;
+        bottom: 38px;
+        height: 80px;
+        flex-direction: row;
+        align-items: center;
+        gap: 17px;
+        padding: 0px 17px 0px 15px;
+        border-radius: 16px;
+    }
+
+    .avatar {
+        width: 50px;
+        height: 50px;
+        border-radius: 25px;
+        border: 3px solid white;
+        background-color: #2b313d;
+        justify-content: center;
+        align-items: center;
+        font-size: 18px;
+        font-weight: 700;
+        flex-shrink: 0;
+    }
+
+    .who {
+        flex-direction: column;
+
+        .name {
+            font-size: 21px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .job {
+            font-size: 17px;
+            font-weight: 600;
+        }
+    }
+
+    .sep {
+        width: 1px;
+        height: 48px;
+        background-color: rgba(255, 255, 255, 0.14);
+    }
+
+    .vitals {
+        flex-direction: column;
+        gap: 1px;
+        width: 175px;
+    }
+
+    .vital {
+        flex-direction: row;
+        align-items: center;
+        gap: 9px;
+        height: 21px;
+
+        i {
+            font-size: 17px;
+        }
+
+        .num {
+            width: 40px;
+            font-size: 20px;
+            font-weight: 600;
+            line-height: 21px;
+            white-space: nowrap;
+        }
+
+        .bar {
+            flex-grow: 1;
+        }
+
+        &.health {
+            i { color: $hp; }
+            .fill { background-color: $hp; }
+        }
+
+        &.armour {
+            i { color: $ar; }
+            .fill { background-color: $ar; }
+        }
+    }
+
+    .wallet {
+        flex-direction: column;
+
+        .money {
+            font-size: 29px;
+            font-weight: 600;
+        }
+
+        .pay {
+            margin-top: 2px;
+            font-size: 13px;
+            color: $dim;
+        }
+
+        // the bank line (docs/banking.md): in the salary line's place for a few seconds, same size and colours
+        .bank {
+            flex-direction: row;
+            align-items: center;
+            gap: 5px;
+            margin-top: 2px;
+            font-size: 13px;
+            color: $dim;
+            white-space: nowrap;
+
+            i {
+                font-size: 14px;
+            }
+
+            .amt {
+                color: $text;
+                font-weight: 600;
+            }
+
+            .chg {
+                font-weight: 600;
+
+                &.up { color: $cash; }
+                &.down { color: $hp; }
+            }
+        }
+    }
+
+    // ---- one-time welcome tip, above the dock ----
+    .tip {
+        position: absolute;
+        left: 38px;
+        bottom: 134px;
+        flex-direction: column;
+        gap: 6px;
+        padding: 12px 16px;
+        border-radius: 14px;
+
+        .title {
+            font-size: 16px;
+            font-weight: 700;
+        }
+
+        .line {
+            flex-direction: row;
+            align-items: center;
+            gap: 7px;
+            font-size: 14.5px;
+            color: $dim;
+        }
+
+        .key {
+            min-width: 24px;
+            height: 24px;
+            font-size: 14px;
+        }
+    }
+
+    // ---- the job vote card, top right ----
+    .vote {
+        position: absolute;
+        right: 38px;
+        top: 26px;
+        width: 380px;
+        flex-direction: column;
+        padding: 12px 16px 13px 16px;
+        border-radius: 14px;
+        overflow: hidden;
+
+        .drain {
+            position: absolute;
+            left: 0px;
+            top: 0px;
+            height: 2px;
+            background-color: rgba(255, 255, 255, 0.75);
+        }
+
+        .top {
+            flex-direction: row;
+            justify-content: space-between;
+            align-items: center;
+
+            .title {
+                font-size: 15px;
+                font-weight: 600;
+                color: $dim;
+            }
+
+            .time {
+                font-size: 15px;
+                font-weight: 600;
+            }
+        }
+
+        .question {
+            font-size: 16px;
+            margin: 5px 0px 10px 0px;
+        }
+
+        .tally {
+            height: 5px;
+            border-radius: 9px;
+            overflow: hidden;
+            background-color: rgba(255, 77, 94, 0.85);
+
+            .yes {
+                height: 100%;
+                background-color: $cash;
+            }
+        }
+
+        .keys {
+            flex-direction: row;
+            gap: 22px;
+            margin-top: 10px;
+            font-size: 14.5px;
+            color: $dim;
+
+            .k {
+                flex-direction: row;
+                align-items: center;
+                gap: 8px;
+            }
+
+            .key {
+                min-width: 24px;
+                height: 24px;
+                font-size: 15px;
+            }
+        }
+    }
+}

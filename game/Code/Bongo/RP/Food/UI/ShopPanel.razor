@@ -1,0 +1,209 @@
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Bongo.RP.UI
+@inherits PanelComponent
+
+@*
+    bongo: the shop panel (docs/jobs-cook-and-shops.md, "The shop panel"; "Built: first slice"). One panel for every
+    seller: a clerk, a cooler or machine, the taco place's registers, a cook's cooking station. Lines come from
+    FoodCatalog.Shops; at the taco place and a cooking station, the dishes in the cook's warmer. The taco place's
+    registers are a point of sale with no clerk: Closed while no cook is on shift (player restaurants). Civic style like
+    the ATM panel. Buying is a host request that checks you're at a seller; walking away closes it. The root stays
+    transparent (a PanelComponent's root always paints).
+*@
+
+<root class="@(IsOpen ? "open" : "")">
+    @if ( IsOpen && Data.IsValid() )
+    {
+        <div class="shop">
+            <div class="head">
+                <i>@Icon</i>
+                <div class="titles">
+                    <label class="title">@Title</label>
+                    <label class="sub">@Subtitle</label>
+                </div>
+                <div class="grow"></div>
+                <div class="cash">
+                    <label class="cap">Cash</label>
+                    <label class="amt">@MoneyFormatter.Format( Data.Money )</label>
+                </div>
+                <div class="close" @onclick="@Close"><i>close</i></div>
+            </div>
+
+            <div class="lines">
+                @if ( _station.IsValid() && Closed )
+                {
+                    <div class="closed">
+                        <i>do_not_disturb_on</i>
+                        <div class="text">
+                            <label class="name">Closed</label>
+                            <label class="desc">@(FoodCatalog.IsCook( Data ) ? "No cook is on shift. Use the stove in the kitchen to open up." : "No cook is on shift. Come back when a cook is in.")</label>
+                        </div>
+                    </div>
+                }
+                else if ( _station.IsValid() )
+                {
+                    var warmer = _station.WarmerCounts();
+                    <label class="section">From the cook's warmer</label>
+                    @if ( warmer.Count == 0 )
+                    {
+                        <label class="none">Nothing ready yet. Ask the cook.</label>
+                    }
+                    @foreach ( var (id, count) in warmer.OrderBy( x => x.Key ) )
+                    {
+                        var itemId = id;
+                        var food = FoodCatalog.Get( itemId );
+                        if ( food is null ) continue;
+                        <div class="line">
+                            <ItemThumb class="thumb" Path=@($"thumb:{FoodModels.PathFor( food )}") />
+                            <div class="text">
+                                <label class="name">@food.Title (@count ready)</label>
+                                <label class="desc">@food.Description</label>
+                            </div>
+                            <label class="price">@MoneyFormatter.Format( food.Price )</label>
+                            <div class="btn @(Data.CanAfford( food.Price ) ? "" : "off")" @onclick="@(() => BuyDish( itemId ))"><label>Buy</label></div>
+                        </div>
+                    }
+                }
+
+                @if ( _station.IsValid() && !_station.IsCart && FoodCatalog.IsCook( Data ) )
+                {
+                    var share = _station.TillFor( Data.SteamId );
+                    <div class="till">
+                        <i>point_of_sale</i>
+                        <label>Your takings in the till: <b>@MoneyFormatter.Format( share )</b></label>
+                        <div class="grow"></div>
+                        <div class="btn ghost @(share > 0 ? "" : "off")" @onclick="@(() => _station.RequestEmptyTill())"><label>Take</label></div>
+                    </div>
+                }
+
+                @if ( Shop is { Offers.Length: > 0 } shop )
+                {
+                    @for ( var i = 0; i < shop.Offers.Length; i++ )
+                    {
+                        var index = i;
+                        var offer = shop.Offers[i];
+                        var offered = FoodSystem.IsOffered( shop, offer, Data, out var why );
+                        <div class="line @(offered ? "" : "locked")">
+                            <ItemThumb class="thumb" Path=@($"thumb:{FoodCatalog.OfferModel( offer )}") />
+                            <div class="text">
+                                <label class="name">@FoodCatalog.OfferTitle( offer )</label>
+                                <label class="desc">@(offered ? FoodCatalog.OfferDescription( offer ) : why)</label>
+                            </div>
+                            <label class="price">@MoneyFormatter.Format( offer.Price )</label>
+                            <div class="btn @(offered && Data.CanAfford( offer.Price ) ? "" : "off")" @onclick="@(() => Buy( index ))"><label>Buy</label></div>
+                        </div>
+                    }
+                }
+            </div>
+
+            <div class="foot">
+                <label class="key">I</label>
+                <label class="note">Food goes in your pockets: consume it from there or the hold-C wheel.</label>
+                <label class="key">Esc</label>
+                <label class="to-close">to close</label>
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    /// <summary>Walking further than this from the seller closes the panel (the host accepts up to FoodSystem.SellerReach).</summary>
+    const float CloseDistance = 240f;
+
+    public static ShopPanel Current { get; private set; }
+
+    public bool IsOpen { get; private set; }
+
+    string _shopId;
+    GameObject _source;
+    CookStation _station;
+
+    PlayerData Data => PlayerData.All.FirstOrDefault( x => x.IsValid() && x.IsMe );
+    Player LocalPlayer => Player.FindLocalPlayer();
+
+    FoodShop Shop => FoodCatalog.Shop( _shopId );
+
+    string Title => _station.IsValid() && _station.IsCart ? FoodCatalog.StationTitle : Shop?.Title ?? "Shop";
+    string Subtitle => _station.IsValid() && _station.IsCart ? "Cooked to order by a cook" : Closed ? "Closed" : Shop?.Subtitle ?? "";
+    string Icon => _station.IsValid() && _station.IsCart ? "lunch_dining" : Shop?.Icon ?? "storefront";
+
+    /// <summary>The taco place's register with no cook on shift (2026-12-10: "Closed").</summary>
+    bool Closed => _station.IsValid() && !_station.IsCart && !_station.OnShift;
+
+    /// <summary>Opens on a shop (<paramref name="shopId"/>, may be null), a cook's warmer (<paramref name="station"/>, may be null), or both.</summary>
+    public void Open( string shopId, GameObject source, CookStation station )
+    {
+        if ( !Data.IsValid() || !source.IsValid() ) return;
+
+        // one window at a time
+        if ( CookPanel.Current is { IsOpen: true } cook ) cook.Close();
+
+        _shopId = shopId;
+        _source = source;
+        _station = station;
+        IsOpen = true;
+        StateHasChanged();
+    }
+
+    public void Close()
+    {
+        if ( !IsOpen ) return;
+
+        IsOpen = false;
+        _source = null;
+        _station = null;
+        StateHasChanged();
+    }
+
+    void Buy( int index )
+    {
+        Data?.RequestShopBuy( _shopId, index );
+        Sound.Play( "sounds/ui/ui.spawn.sound" );
+    }
+
+    void BuyDish( string id )
+    {
+        if ( !_station.IsValid() ) return;
+        _station.RequestBuyDish( id );
+        Sound.Play( "sounds/ui/ui.spawn.sound" );
+    }
+
+    protected override void OnEnabled()
+    {
+        base.OnEnabled();
+        Current = this;
+    }
+
+    protected override void OnDisabled()
+    {
+        base.OnDisabled();
+        if ( Current == this ) Current = null;
+    }
+
+    protected override void OnUpdate()
+    {
+        if ( !IsOpen ) return;
+
+        if ( Input.EscapePressed )
+        {
+            Input.EscapePressed = false;
+            Close();
+            return;
+        }
+
+        var player = LocalPlayer;
+        if ( !Data.IsValid() || !player.IsValid() || player.Health <= 0 || player.IsDowned || !_source.IsValid()
+            || player.WorldPosition.Distance( _source.WorldPosition ) > CloseDistance )
+            Close();
+    }
+
+    protected override int BuildHash()
+    {
+        if ( !IsOpen || !Data.IsValid() ) return HashCode.Combine( IsOpen );
+
+        var station = _station.IsValid() ? HashCode.Combine( _station.WarmerText, _station.TillText, _station.OnShift ) : 0;
+        return HashCode.Combine( IsOpen, Data.Money, Data.JobDefinitionPath, _shopId, station );
+    }
+}

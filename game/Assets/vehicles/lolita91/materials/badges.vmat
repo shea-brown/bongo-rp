@@ -1,0 +1,13 @@
+Layer0
+{
+	shader "shaders/complex.shader_c"
+
+	F_ALPHA_TEST 1
+
+	TextureColor "vehicles/lolita91/textures/Carbadges_misc_U_dif.png"
+	TextureAmbientOcclusion "materials/default/default_ao.tga"
+	TextureNormal "materials/default/default_normal.tga"
+	TextureRoughness "materials/default/default_rough.tga"
+	TextureTranslucency "vehicles/lolita91/textures/Carbadges_misc_U_dif.png"
+	g_flAlphaTestReference "0.500"
+}

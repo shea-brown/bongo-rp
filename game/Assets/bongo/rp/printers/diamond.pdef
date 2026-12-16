@@ -1,0 +1,12 @@
+{
+  "Prefab": "bongo/rp/entities/money_printer.prefab",
+  "Title": "Diamond Printer",
+  "Description": "Top-tier printer that generates $25 every 5 seconds.",
+  "Price": 4800,
+  "MoneyPerTick": 25,
+  "Interval": 5,
+  "MaxStoredMoney": 8000,
+  "Tint": "0,0.85098,1,1",
+  "__references": [],
+  "__version": 0
+}

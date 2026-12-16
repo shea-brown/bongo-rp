@@ -1,0 +1,145 @@
+@using Sandbox;
+@namespace Bongo.Vehicles
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: the vehicle panel, bottom right while you drive (2026-12-03, mockup docs/mockups/vehicle-hud.html).
+    An extension of the Civic dock (RpHud): the same see-through frosted glass, Poppins, 80px tall with a 16px
+    radius. Speed on the left, then a gauge column like the dock's vitals: the car's health (CarHealth), and the
+    fuel gauge as a second row (VehicleFuel, docs/cars-dealer-and-ownership.md section 9). It takes the ammo
+    box's corner; RpWeaponHud hides the ammo box while this shows. Speed is smoothed and only steps by whole mph,
+    so the digits don't flicker. Last, the lock (2026-12-10): a padlock, shut and bright while locked, over the
+    lock key (L unless rebound).
+*@
+
+<root>
+    @if ( Vehicle is { } vehicle )
+    {
+        <div class="car glass">
+            <div class="speed">
+                <label class="num">@_shownMph</label>
+                <label class="unit">mph</label>
+            </div>
+            @if ( Health is { } health )
+            {
+                <div class="sep"></div>
+                <div class="gauges">
+                    <div class="gauge @HealthState( health )">
+                        <i>directions_car</i>
+                        <label class="num">@Percent( health )%</label>
+                        <div class="bar"><div class="fill" style="width: @(health.Fraction * 100f)%"></div></div>
+                    </div>
+                    @if ( Fuel is { } fuel )
+                    {
+                        <div class="gauge @FuelState( fuel )">
+                            <i>local_gas_station</i>
+                            <label class="num">@FuelPercent( fuel )%</label>
+                            <div class="bar"><div class="fill" style="width: @(fuel.Fraction * 100f)%"></div></div>
+                        </div>
+                    }
+                </div>
+            }
+            @if ( Lock is { } lockState )
+            {
+                <div class="sep"></div>
+                <div class="lock @(lockState.Locked ? "on" : "off")">
+                    <i>@(lockState.Locked ? "lock" : "lock_open")</i>
+                    <label class="key">@CarSeats.LockKey</label>
+                </div>
+            }
+        </div>
+    }
+</root>
+
+@code
+{
+    /// <summary>The car the local player is driving, if this panel should show.</summary>
+    FourWheelVehicle Vehicle => ShouldShow ? LocalVehicle() : null;
+
+    CarHealth Health => Vehicle?.GetComponent<CarHealth>();
+
+    /// <summary>The tank (Code/Bongo/Vehicles/VehicleFuel.cs), when fuel is on.</summary>
+    VehicleFuel Fuel => VehicleFuel.FuelEnabled ? Vehicle?.GetComponent<VehicleFuel>() : null;
+
+    /// <summary>The car's lock (Code/Bongo/Vehicles/RpVehicle.cs): a padlock and the lock key, shut when it's locked.</summary>
+    RpVehicle Lock => Vehicle?.GetComponent<RpVehicle>();
+
+    /// <summary>True while the local player drives a car and the panel shows; RpWeaponHud hides the ammo box then.</summary>
+    public static bool IsShowing { get; private set; }
+
+    static FourWheelVehicle LocalVehicle()
+    {
+        var player = Player.FindLocalPlayer();
+        if ( !player.IsValid() ) return null;
+
+        var vehicle = player.GetComponentInParent<FourWheelVehicle>();
+        if ( !vehicle.IsValid() || vehicle.Seat?.GetOccupant()?.GameObject != player.GameObject ) return null;
+
+        return vehicle;
+    }
+
+    static bool ShouldShow
+    {
+        get
+        {
+            var hidden = GamePreferences.HiddenHud | (Player.FindLocalPlayer()?.HiddenHud ?? HudElement.None);
+            if ( (hidden & HudElement.Vitals) != 0 ) return false;
+            return !(SpawnMenuHost.IsOpen && SpawnMenuHost.GetActiveMode() is not ContextMenuHost);
+        }
+    }
+
+    static int Percent( CarHealth health ) => health.Health <= 0 ? 0 : Math.Max( 1, (int)MathF.Ceiling( health.Fraction * 100f ) );
+
+    static string HealthState( CarHealth health ) => health.Stage switch
+    {
+        CarHealth.DamageStage.Healthy => "ok",
+        CarHealth.DamageStage.Smoking => "warn",
+        _ => "crit",
+    };
+
+    static int FuelPercent( VehicleFuel fuel ) => fuel.Fuel <= 0 ? 0 : Math.Max( 1, (int)MathF.Ceiling( fuel.Fraction * 100f ) );
+
+    // amber from a quarter tank, red from a tenth and on the reserve (the same points as the fuel notices)
+    static string FuelState( VehicleFuel fuel ) => fuel.Fraction <= 0.10f ? "crit" : fuel.Fraction <= 0.25f ? "warn" : "ok";
+
+    const float InchesPerSecondPerMph = 17.6f;
+
+    float _smoothMph;
+    int _shownMph;
+
+    protected override void OnUpdate()
+    {
+        var vehicle = Vehicle;
+        IsShowing = vehicle.IsValid();
+
+        if ( !IsShowing )
+        {
+            _smoothMph = 0;
+            _shownMph = 0;
+            return;
+        }
+
+        var mph = MathF.Abs( vehicle.Speed ) / InchesPerSecondPerMph;
+        _smoothMph = _smoothMph.LerpTo( mph, 1f - MathF.Exp( -8f * Time.Delta ) );
+
+        // step only when it's clearly moved on, and settle on 0 when stopped
+        if ( mph < 0.5f && _smoothMph < 1f )
+            _shownMph = 0;
+        else if ( MathF.Abs( _smoothMph - _shownMph ) >= 0.75f )
+            _shownMph = (int)MathF.Round( _smoothMph );
+    }
+
+    protected override void OnDisabled()
+    {
+        IsShowing = false;
+    }
+
+    protected override int BuildHash()
+    {
+        var health = Health;
+        var fuel = Fuel;
+        var lockState = Lock;
+        return HashCode.Combine( Vehicle, _shownMph, health is null ? -1 : Percent( health ), health?.Stage, fuel is null ? -1 : FuelPercent( fuel ), fuel is null ? "" : FuelState( fuel ), lockState is null ? -1 : lockState.Locked ? 1 : 0, CarSeats.LockKey );
+    }
+}

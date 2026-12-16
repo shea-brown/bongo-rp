@@ -1,0 +1,7 @@
+# Server-local state never lives in the repo (owners.json holds SteamIDs; tokens are secrets).
+owners.json
+*.token
+# The s&box editor writes a .meta beside every asset it touches (698 on first open,
+# none shipped with Facepunch's Sandbox). Force-add one only if it's hand-authored.
+*.meta
+

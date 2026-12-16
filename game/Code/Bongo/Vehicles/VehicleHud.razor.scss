@@ -1,0 +1,150 @@
+// bongo: the vehicle panel, bottom right while driving (docs/mockups/vehicle-hud.html). Same tokens as the
+// Civic dock (RpHud.razor.scss): Poppins, see-through frosted glass, 80px tall, 16px radius, no glow.
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+$faint: rgba(236, 241, 248, 0.42);
+$ok: #e6ebf2;
+$warn: #ffb547;
+$crit: #ff6170;
+
+VehicleHud {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    font-family: Poppins;
+    color: $text;
+
+    .glass {
+        background-color: rgba(16, 20, 28, 0.54);
+        backdrop-filter: blur(22px);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.28);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+    }
+
+    .car {
+        position: absolute;
+        right: 38px;
+        bottom: 38px;
+        height: 80px;
+        flex-direction: row;
+        align-items: center;
+        gap: 17px;
+        padding: 0px 20px 0px 18px;
+        border-radius: 16px;
+    }
+
+    // big number over a small unit, right-aligned so the digits stay put
+    .speed {
+        flex-direction: column;
+        align-items: flex-end;
+        width: 78px;
+
+        .num {
+            font-size: 40px;
+            font-weight: 600;
+            line-height: 42px;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .unit {
+            font-size: 13px;
+            font-weight: 500;
+            color: $faint;
+            line-height: 14px;
+        }
+    }
+
+    .sep {
+        width: 1px;
+        height: 48px;
+        background-color: rgba(255, 255, 255, 0.14);
+    }
+
+    // one row per gauge, like the dock's vitals; fuel will be the second row
+    .gauges {
+        flex-direction: column;
+        gap: 1px;
+        width: 175px;
+    }
+
+    .gauge {
+        flex-direction: row;
+        align-items: center;
+        gap: 9px;
+        height: 21px;
+
+        i {
+            font-size: 17px;
+        }
+
+        // wide enough for "100%" at this size, so the % never sits on the bar (2026-12-10)
+        .num {
+            width: 60px;
+            flex-shrink: 0;
+            font-size: 20px;
+            font-weight: 600;
+            line-height: 21px;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .bar {
+            flex-grow: 1;
+            height: 6px;
+            border-radius: 99px;
+            background-color: rgba(255, 255, 255, 0.14);
+            overflow: hidden;
+
+            .fill {
+                height: 100%;
+                border-radius: 99px;
+            }
+        }
+
+        &.ok {
+            i { color: $ok; }
+            .fill { background-color: $ok; }
+        }
+
+        &.warn {
+            i { color: $warn; }
+            .fill { background-color: $warn; }
+        }
+
+        &.crit {
+            i { color: $crit; }
+            .num { color: $crit; }
+            .fill { background-color: $crit; }
+        }
+    }
+
+    // the car's lock (2026-12-10): a padlock over the lock key, bright when locked, faint when open
+    .lock {
+        flex-direction: column;
+        align-items: center;
+        gap: 1px;
+        width: 26px;
+
+        i {
+            font-size: 22px;
+            line-height: 24px;
+            color: $faint;
+        }
+
+        .key {
+            font-size: 12px;
+            font-weight: 600;
+            line-height: 14px;
+            color: $faint;
+        }
+
+        &.on i { color: $text; }
+        &.on .key { color: $dim; }
+    }
+}

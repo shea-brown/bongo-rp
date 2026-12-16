@@ -1,0 +1,12 @@
+{
+  "Prefab": {
+    "Path": "vehicles/saba95/saba95.prefab"
+  },
+  "Title": "Saba V12 '95 Interceptor",
+  "Description": "Police interceptor. Staff only.",
+  "Category": "Vehicle",
+  "IncludeCode": false,
+  "Developer": false,
+  "__references": [],
+  "__version": 0
+}

@@ -1,0 +1,228 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: the car dealer's menu (docs/cars-dealer-and-ownership.md, section 3), opened by pressing a dealer behind
+    the showroom counter (CarDealerNpc). Civic style like the ATM panel: Poppins, see-through frosted glass,
+    rounded corners. First slice: the catalogue as rows (one car for now) and your cars with what you can do with
+    each here: take out on the lot, store, repair, claim, sell back. The host checks you're at the counter, so
+    walking away closes it. The root stays transparent (a PanelComponent's root always paints). Not from an
+    approved mockup: built from the design doc's description, to be redone when we pick a look.
+*@
+
+<root class="@(IsOpen ? "open" : "")">
+    @if ( IsOpen && Data.IsValid() )
+    {
+        <div class="dealer">
+            <div class="head">
+                <i>directions_car</i>
+                <label class="title">Car dealer</label>
+                <div class="grow"></div>
+                <div class="close" @onclick="@Close"><i>close</i></div>
+            </div>
+
+            <div class="funds">
+                <div class="bal">
+                    <label class="cap">Bank</label>
+                    <label class="amt bank">@BankText</label>
+                </div>
+                <div class="bal">
+                    <label class="cap">Cash</label>
+                    <label class="amt">@MoneyFormatter.Format( Data.Money )</label>
+                </div>
+            </div>
+
+            <label class="section">For sale</label>
+            @if ( !CarCatalog.ForSale.Any() )
+            {
+                <label class="empty">No cars for sale right now. Police and other emergency vehicles come with the job.</label>
+            }
+            @foreach ( var car in CarCatalog.ForSale )
+            {
+                <div class="row">
+                    <div class="info">
+                        <label class="name">@car.Title</label>
+                        <label class="sub">@($"{car.Class}, {car.TankSize:0} unit tank. {car.Description}")</label>
+                    </div>
+                    <label class="price">@MoneyFormatter.Format( car.Price )</label>
+                    <div class="btn @(BuyBlocker( car ) is null ? "" : "off")" @onclick="@(() => Buy( car ))"><label>Buy</label></div>
+                </div>
+            }
+
+            <label class="section">@($"Your cars ({Owned.Count} of {Data.OwnCarsMax})")</label>
+            @if ( Owned.Count == 0 )
+            {
+                <label class="empty">You don't own a car yet.</label>
+            }
+            @foreach ( var car in Owned )
+            {
+                <div class="row">
+                    <div class="info">
+                        <div class="line">
+                            <label class="name">@car.Title</label>
+                            <label class="plate">@car.Plate</label>
+                        </div>
+                        <label class="sub">@($"{car.StateText}. Health {MathF.Round( car.Health * 100 )}%, fuel {MathF.Round( car.Fuel * 100 )}%.")</label>
+                    </div>
+                    <div class="actions">
+                        @if ( CanTakeOut( car ) )
+                        {
+                            <div class="btn ghost" @onclick="@(() => Send( p => p.RequestTakeOutCar( car.Id ) ))"><label>@(car.State == OwnedCarState.Out ? "Bring to lot" : "Take out")</label></div>
+                        }
+                        @if ( car.State == OwnedCarState.Out && !car.Occupied )
+                        {
+                            <div class="btn ghost" @onclick="@(() => Send( p => p.RequestStoreCar( car.Id ) ))"><label>Store</label></div>
+                        }
+                        @if ( car.RepairCost > 0 )
+                        {
+                            <div class="btn ghost" @onclick="@(() => Send( p => p.RequestRepairCar( car.Id ) ))"><label>@($"Repair {MoneyFormatter.Format( car.RepairCost )}")</label></div>
+                        }
+                        @if ( car.ClaimCost > 0 )
+                        {
+                            <div class="btn" @onclick="@(() => Send( p => p.RequestClaimCar( car.Id ) ))"><label>@($"Claim {MoneyFormatter.Format( car.ClaimCost )}")</label></div>
+                        }
+                        @if ( car.State == OwnedCarState.Stored )
+                        {
+                            <div class="btn ghost" @onclick="@(() => Send( p => p.RequestSellCar( car.Id ) ))"><label>@($"Sell {MoneyFormatter.Format( car.SellPrice )}")</label></div>
+                        }
+                    </div>
+                </div>
+            }
+
+            @if ( !string.IsNullOrEmpty( _status ) )
+            {
+                <label class="status">@_status</label>
+            }
+
+            <label class="note">Paid from your bank first, then cash. Anywhere in town: /car calls your car to you, /storecar puts it away, /claim claims a wreck. Fill up at a gas station's pumps.</label>
+
+            <div class="foot">
+                <label class="key">Esc</label>
+                <label>to close</label>
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    /// <summary>Walking further than this from the dealer closes the menu (the host accepts up to CarDealers.UseReach).</summary>
+    const float CloseDistance = 250f;
+
+    public static DealerMenu Current { get; private set; }
+
+    public bool IsOpen { get; private set; }
+
+    Vector3 _dealerAt;
+    string _status;
+    RealTimeSince _sinceRefresh;
+
+    PlayerData Data => PlayerData.All.FirstOrDefault( x => x.IsValid() && x.IsMe );
+    Player LocalPlayer => Player.FindLocalPlayer();
+
+    IReadOnlyList<OwnedCarView> Owned => Data?.OwnCars ?? (IReadOnlyList<OwnedCarView>)Array.Empty<OwnedCarView>();
+
+    string BankText => (Data?.LocalBankBalance ?? -1) < 0 ? "..." : MoneyFormatter.Format( Data.LocalBankBalance );
+    long Funds => (long)Math.Max( 0, Data?.Money ?? 0 ) + Math.Max( 0, Data?.LocalBankBalance ?? 0 );
+
+    string BuyBlocker( CarEntry car )
+    {
+        if ( Owned.Count >= Data.OwnCarsMax ) return $"You own {Owned.Count} cars, the most allowed.";
+        if ( Funds < car.Price ) return $"You need {MoneyFormatter.Format( car.Price )} between your bank and cash.";
+        return null;
+    }
+
+    static bool CanTakeOut( OwnedCarView car ) => car.State == OwnedCarState.Stored || car.State == OwnedCarState.Out && !car.Occupied;
+
+    public void Open( Vector3 dealerAt )
+    {
+        if ( !Data.IsValid() ) return;
+
+        _dealerAt = dealerAt;
+        _status = null;
+        IsOpen = true;
+        Data.RequestCarsSnapshot();
+        Data.RequestBankBalance();
+        _sinceRefresh = 0;
+        StateHasChanged();
+    }
+
+    public void Close()
+    {
+        if ( !IsOpen ) return;
+
+        IsOpen = false;
+        StateHasChanged();
+    }
+
+    void Buy( CarEntry car )
+    {
+        var blocker = BuyBlocker( car );
+        if ( blocker is not null )
+        {
+            _status = blocker;
+            return;
+        }
+
+        Send( p => p.RequestBuyCar( car.Id ) );
+    }
+
+    /// <summary>Asks the host; the list redraws when it answers, and a refusal comes back as a notice.</summary>
+    void Send( Action<Player> request )
+    {
+        var player = LocalPlayer;
+        if ( !player.IsValid() ) return;
+
+        request( player );
+        _status = null;
+        Sound.Play( "sounds/ui/ui.spawn.sound" );
+    }
+
+    protected override void OnEnabled()
+    {
+        base.OnEnabled();
+        Current = this;
+    }
+
+    protected override void OnDisabled()
+    {
+        base.OnDisabled();
+        if ( Current == this ) Current = null;
+    }
+
+    protected override void OnUpdate()
+    {
+        if ( !IsOpen ) return;
+
+        if ( Input.EscapePressed )
+        {
+            Input.EscapePressed = false;
+            Close();
+            return;
+        }
+
+        var player = LocalPlayer;
+        if ( !Data.IsValid() || !player.IsValid() || player.Health <= 0 || player.IsDowned
+            || player.WorldPosition.Distance( _dealerAt ) > CloseDistance )
+        {
+            Close();
+            return;
+        }
+
+        // claim timers and a car's health and fuel move on their own
+        if ( _sinceRefresh > 2f )
+        {
+            _sinceRefresh = 0;
+            Data.RequestCarsSnapshot();
+        }
+    }
+
+    protected override int BuildHash()
+    {
+        if ( !IsOpen || !Data.IsValid() ) return HashCode.Combine( IsOpen );
+
+        return HashCode.Combine( IsOpen, Data.OwnCarsVersion, Data.Money, Data.LocalBankBalance, Data.OwnCarsMax, _status, MotorPoolSystem.DealerSellsEmergency );
+    }
+}

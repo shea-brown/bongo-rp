@@ -1,0 +1,27 @@
+{
+  "Title": "Medic",
+  "Description": "Support role meant to stabilize injured players and move through active scenes safely.",
+  "Category": "Services",
+  "AccentColor": "0.3882,0.902,0.7451,1",
+  "Salary": 60,
+  "MaxPlayers": 4,
+  "SlotShare": 0.08,
+  "SlotCap": 10,
+  "TakesEmergencyCalls": true,
+  "Command": "/medic",
+  "Order": 70,
+  "StartingItems": [
+    "weapons/crowbar/crowbar.prefab",
+    "bongo/rp/weapons/medkit.prefab"
+  ],
+  "Clothing": [
+    "models/citizen_clothes/shirt/flannel_shirt/variations/blue_shirt/blue_shirt.clothing",
+    "models/citizen_clothes/jacket/labcoat/labcoat.clothing",
+    "models/citizen_clothes/trousers/loosetrousers/loose_trousers.clothing",
+    "models/citizen_clothes/shoes/boots/black_boots.clothing",
+    "models/citizen_clothes/gloves/rubber_gloves/rubber_gloves.clothing"
+  ],
+  "__version": 0,
+  "CanLockpick": false,
+  "__references": []
+}

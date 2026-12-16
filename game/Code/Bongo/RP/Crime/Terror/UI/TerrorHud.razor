@@ -1,0 +1,75 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: the Terrorist's attack line (Crime/Terror/TerrorSystem.cs, docs/jobs-crime-and-trade.md, "Built: Terrorist").
+    A small Civic glass pill above the bottom-left dock, only for a player in the Terrorist job: "Attack ready" (with how
+    to start it), "Next attack in 12:30", why it can't start (no police online), or the attack under way with its time
+    left. Everyone else learns about an attack from the chat alert, the notice and the lockdown banner. Not built from a
+    mockup we approved. Created by TerrorSystem on every client, on its own ScreenPanel; the root stays transparent.
+*@
+
+<root>
+    @if ( ShouldShow )
+    {
+        <div class="pill glass @Mode">
+            <i>dangerous</i>
+            <label class="t">@Title</label>
+            @if ( !string.IsNullOrEmpty( Detail ) )
+            {
+                <div class="sep"></div>
+                <label class="d">@Detail</label>
+            }
+            @if ( !string.IsNullOrEmpty( TimeText ) )
+            {
+                <label class="time">@TimeText</label>
+            }
+        </div>
+    }
+</root>
+
+@code
+{
+    PlayerData Data => PlayerData.All.FirstOrDefault( x => x.IsValid() && x.IsMe );
+    TerrorState State => TerrorState.Current;
+
+    // Same rule as RpHud: out of the way while the spawn menu is up, but not for the hold-C inspector.
+    bool ShouldShow => TerrorSystem.IsTerrorist( Data ) && !Data.IsJailed
+        && !(SpawnMenuHost.IsOpen && SpawnMenuHost.GetActiveMode() is not ContextMenuHost);
+
+    bool Active => State.IsValid() && State.Active;
+    bool Mine => Active && TerrorSystem.IsAttacking( Data );
+    float Cooldown => State.IsValid() ? State.CooldownLeft : 0f;
+    int PoliceShort => Math.Max( 0, TerrorSystem.MinPolice - CrimeSystem.OfficersOnline() );
+
+    string Mode => Mine ? "live" : Active || Cooldown > 0f || PoliceShort > 0 ? "wait" : "ready";
+
+    string Title => Mine ? "ATTACK UNDER WAY"
+        : Active ? "Another attack is under way"
+        : Cooldown > 0f ? "Next attack in"
+        : "Attack ready";
+
+    string Detail => Mine ? State.Place
+        : Active || Cooldown > 0f ? null
+        : PoliceShort > 0 ? (TerrorSystem.MinPolice == 1 ? "needs a police officer online" : $"needs {TerrorSystem.MinPolice} police online")
+        : "/attack, or hold C";
+
+    string TimeText => Mine ? Clock( State.AttackSecondsLeft )
+        : !Active && Cooldown > 0f ? Clock( Cooldown )
+        : null;
+
+    /// <summary>"4:12", "0:09".</summary>
+    static string Clock( float seconds )
+    {
+        var whole = Math.Max( 0, (int)MathF.Ceiling( seconds ) );
+        return $"{whole / 60}:{whole % 60:00}";
+    }
+
+    protected override int BuildHash()
+    {
+        if ( !ShouldShow ) return 0;
+        return HashCode.Combine( Mode, Title, Detail, TimeText );
+    }
+}

@@ -1,0 +1,141 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: the downed HUD (docs/jobs-medic-downed.md, "Downed HUD"), Civic glass like LawHud.
+    - Down: a dark red tint over the screen (an inner element: a PanelComponent root always paints) that swells with
+      each heartbeat (DownedHeartbeat.Pulse, set on the element every frame, so no rebuild), and a banner
+      bottom centre: DOWN, the bleed-out time with a draining line, who's on duty, and the give-up hint
+      ("Give up in 0:24", then "SPACE Hold to give up" with a progress bar under it that fills over the hold (DownedSystem.GiveUpHoldSeconds)
+      and eases back if let go early; 2026-12-09).
+    - Looking at someone who's down: a use prompt like RpUseHint ("E  Revive Sam / first-aid kit, 8 s") with
+      a fill while you hold it.
+    Created by DownedSystem on every client; the input is DownedClient.
+*@
+
+<root>
+    @if ( Me is { IsDowned: true } me )
+    {
+        <div class="tint" @ref="Tint"></div>
+        <div class="down glass">
+            <div class="row">
+                <label class="t">DOWN</label>
+                <div class="sep"></div>
+                <label class="r">Bleeding out</label>
+                <label class="time">@DownedSystem.Clock( me.BleedOutSecondsLeft )</label>
+            </div>
+            <label class="status">@Status( me )</label>
+            @if ( me.CanGiveUp )
+            {
+                <div class="giveup">
+                    <label class="key">@JumpLabel</label>
+                    <label class="hint">Hold to give up</label>
+                </div>
+                <div class="giveupbar">
+                    <div class="fill" style="width: @(DownedClient.GiveUpProgress * 100f)%"></div>
+                </div>
+            }
+            else
+            {
+                <label class="wait">Give up in @DownedSystem.Clock( me.GiveUpSecondsLeft )</label>
+            }
+            <div class="drain" style="width: @(Fraction( me.BleedOutSecondsLeft, me.BleedOutDuration ) * 100f)%"></div>
+        </div>
+    }
+    else if ( DownedClient.Target is { } target && target.IsValid() && ShowHint )
+    {
+        <div class="use glass">
+            @if ( DownedClient.Action != DownedSystem.HoldAction.NeedKit )
+            {
+                <label class="key">@UseLabel</label>
+            }
+            <div class="text">
+                <label class="title">@Title( target )</label>
+                <label class="description">@Description( target )</label>
+            </div>
+            @if ( DownedClient.HoldProgress > 0f )
+            {
+                <div class="fill" style="width: @(DownedClient.HoldProgress * 100f)%"></div>
+            }
+        </div>
+    }
+</root>
+
+@code
+{
+    Player Me => Player.FindLocalPlayer();
+
+    Panel Tint { get; set; }
+
+    // the tint beats with the heart (2026-12-10), straight on the element so the HUD doesn't rebuild each frame
+    protected override void OnUpdate()
+    {
+        if ( Tint is null || !Tint.IsValid() ) return;
+        Tint.Style.Opacity = 0.6f + 0.4f * DownedHeartbeat.Pulse;
+    }
+
+    PlayerData MyData => Me?.PlayerData;
+
+    bool ShowHint => !(SpawnMenuHost.IsOpen && SpawnMenuHost.GetActiveMode() is not ContextMenuHost);
+
+    string UseLabel => KeyLabel( Me?.Controller?.UseButton, "E" );
+    string JumpLabel => KeyLabel( "jump", "SPACE" );
+
+    static string KeyLabel( string action, string fallback )
+    {
+        if ( string.IsNullOrEmpty( action ) ) return fallback;
+        return (Input.GetButtonOrigin( action ) ?? fallback).ToUpperInvariant();
+    }
+
+    static float Fraction( float left, float total ) => total <= 0f ? 0f : Math.Clamp( left / total, 0f, 1f );
+
+    static string Status( Player me )
+    {
+        var medics = DownedSystem.MedicsOnline( me.PlayerData );
+        var duty = medics == 0 ? "No medic on duty" : medics == 1 ? "1 medic notified" : $"{medics} medics notified";
+        return string.IsNullOrWhiteSpace( me.DownedByName ) ? duty : $"{duty}  ·  downed by {me.DownedByName}";
+    }
+
+    static string NameOf( Player target ) => target.PlayerData?.DisplayName ?? target.RpName;
+
+    string Title( Player target ) => DownedClient.Action switch
+    {
+        DownedSystem.HoldAction.Book => $"Book {NameOf( target )}",
+        DownedSystem.HoldAction.Search => $"Search {NameOf( target )}",
+        DownedSystem.HoldAction.Medkit or DownedSystem.HoldAction.FirstAidKit => $"Revive {NameOf( target )}",
+        _ => $"{NameOf( target )} is down",
+    };
+
+    string Description( Player target )
+    {
+        var left = DownedSystem.Clock( target.BleedOutSecondsLeft );
+        return DownedClient.Action switch
+        {
+            DownedSystem.HoldAction.Book => $"Hold {DownedSystem.BookSeconds:0} s to take them to jail · {left} left",
+            DownedSystem.HoldAction.Search => $"Hold {PoliceSearch.SearchSeconds:0.#} s: weapons, gun license, contraband · {left} left",
+            DownedSystem.HoldAction.Medkit => MedkitSystem.HoldsMedkit( Me )
+                ? $"Medkit, hold {UseLabel} or attack {DownedSystem.MedkitSeconds:0} s · {left} left"
+                : $"Medkit, hold {DownedSystem.MedkitSeconds:0} s · {left} left",
+            DownedSystem.HoldAction.FirstAidKit => $"First-aid kit ({MyData?.FirstAidKits ?? 0} left), hold {DownedSystem.FirstAidKitSeconds:0} s · {left} left",
+            _ => $"A first-aid kit revives them · {left} left",
+        };
+    }
+
+    protected override int BuildHash()
+    {
+        var me = Me;
+        if ( me is { IsDowned: true } )
+        {
+            return HashCode.Combine( (int)MathF.Ceiling( me.BleedOutSecondsLeft ), (int)MathF.Ceiling( me.GiveUpSecondsLeft ), me.CanGiveUp,
+                (int)(DownedClient.GiveUpProgress * 200f), DownedSystem.MedicsOnline( me.PlayerData ), me.DownedByName );
+        }
+
+        var target = DownedClient.Target;
+        if ( !target.IsValid() || !ShowHint ) return 0;
+
+        return HashCode.Combine( target.GameObject.Id, DownedClient.Action, (int)(DownedClient.HoldProgress * 50f),
+            (int)MathF.Ceiling( target.BleedOutSecondsLeft ), MyData?.FirstAidKits ?? 0, UseLabel, MedkitSystem.HoldsMedkit( me ) );
+    }
+}

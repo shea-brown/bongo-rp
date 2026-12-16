@@ -1,0 +1,451 @@
+{
+  "__guid": "5401847a-b996-4e80-ae41-4c364f968f9c",
+  "GameObjects": [
+    {
+      "__guid": "d624d7d6-e319-478b-90cf-b17c8ff2fea0",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "Sun",
+      "Position": "-0.00499999896,-0.00499999989,0.00707106804",
+      "Rotation": "-0.146446601,0.353553414,0.353553414,0.853553414",
+      "Scale": "1,1,1",
+      "Tags": "light_directional,light",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 0,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Sandbox.DirectionalLight",
+          "__guid": "786aae7c-588b-4cd9-92de-81e0a7bd8cbb",
+          "__enabled": true,
+          "Flags": 0,
+          "FogMode": "Enabled",
+          "FogStrength": 1,
+          "LightColor": "0.91373,0.98039,1,1",
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null,
+          "ShadowBias": 0.0005,
+          "ShadowCascadeCount": 4,
+          "ShadowCascadeSplitRatio": 0.91,
+          "ShadowHardness": 0,
+          "Shadows": true,
+          "SkyColor": "0,0,0,0",
+          "Visualizer": {}
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "a3a34875-26ce-421c-ace5-83d36521466d",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "Box",
+      "Position": "0,0,0",
+      "Rotation": "0,0,0,1",
+      "Scale": "3,3,1",
+      "Tags": "world",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 0,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Sandbox.MeshComponent",
+          "__guid": "3a2ca1f0-0ca1-4530-98f7-fe0d6487d5ae",
+          "__enabled": true,
+          "Flags": 0,
+          "ColliderFlags": 0,
+          "Collision": "Mesh",
+          "Color": "1,1,1,1",
+          "Elasticity": null,
+          "Friction": null,
+          "HideInGame": false,
+          "IsTrigger": false,
+          "Mesh": {
+            "Topology": "H4sIAAAAAAAACk2MCQoAIQzE4qqr//9wJdiCA6WQOQawgcbVBwzgT+bJXi0gIkLeM68q69fXm7n1bsv1a6skN2tH394B6DpJeKAAAAA=",
+            "Positions": [
+              "-1060.875,-874.504211,0",
+              "1060.875,-874.504211,0",
+              "1060.875,874.504211,0",
+              "-1060.875,874.504211,0"
+            ],
+            "Blends": [
+              "0,0,0,0",
+              "0,0,0,0",
+              "0,0,0,0",
+              "0,0,0,0",
+              "0,0,0,0",
+              "0,0,0,0",
+              "0,0,0,0",
+              "0,0,0,0"
+            ],
+            "Colors": [
+              "0,0,0,0",
+              "0,0,0,0",
+              "0,0,0,0",
+              "0,0,0,0",
+              "0,0,0,0",
+              "0,0,0,0",
+              "0,0,0,0",
+              "0,0,0,0"
+            ],
+            "TextureCoord": [
+              "8.28808594,6.83206415",
+              "0,0",
+              "8.28808594,-6.83206415",
+              "0,0",
+              "-8.28808594,-6.83206415",
+              "0,0",
+              "-8.28808594,6.83206415",
+              "0,0"
+            ],
+            "MaterialIndex": [
+              0
+            ],
+            "EdgeFlags": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "Materials": [
+              "materials/dev/reflectivity_30.vmat"
+            ]
+          },
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null,
+          "OnObjectTriggerEnter": null,
+          "OnObjectTriggerExit": null,
+          "OnTriggerEnter": null,
+          "OnTriggerExit": null,
+          "RenderType": "On",
+          "RollingResistance": null,
+          "SmoothingAngle": 40,
+          "Static": true,
+          "Surface": null,
+          "SurfaceVelocity": "0,0,0"
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "ff019c18-680b-496d-a492-307e1e1cada9",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "2D Skybox",
+      "Position": "-822.112915,-811.807922,740.710571",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "skybox",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 0,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Sandbox.SkyBox2D",
+          "__guid": "a272c601-9f67-4bfe-b8f7-8221860df761",
+          "__enabled": true,
+          "Flags": 0,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null,
+          "SkyIndirectLighting": true,
+          "SkyMaterial": "materials/skybox/skybox_dark_01.vmat",
+          "Tint": "1,1,1,1"
+        },
+        {
+          "__type": "Sandbox.EnvmapProbe",
+          "__guid": "809930d8-aea4-4644-bfba-3033aa084a5b",
+          "__enabled": true,
+          "Flags": 0,
+          "__version": 1,
+          "BakedTexture": null,
+          "Bounds": {
+            "Mins": "-5120,-5120,-5120",
+            "Maxs": "5120,5120,5120"
+          },
+          "DelayBetweenUpdates": 0.1,
+          "Feathering": 8,
+          "FrameInterval": 5,
+          "MaxDistance": 512,
+          "Mode": "Realtime",
+          "MultiBounce": false,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null,
+          "Priority": 0,
+          "Projection": "Sphere",
+          "Resolution": "Small",
+          "Texture": null,
+          "TintColor": "1,1,1,1",
+          "UpdateStrategy": "OnEnabled",
+          "ZFar": 4096,
+          "ZNear": 16
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "4f95f343-7034-4a97-a621-3c89417e19a4",
+      "__version": 2,
+      "__Prefab": "bongo/rp/entities/money_printer.prefab",
+      "__PrefabInstancePatch": {
+        "AddedObjects": [],
+        "RemovedObjects": [],
+        "PropertyOverrides": [
+          {
+            "Target": {
+              "Type": "GameObject",
+              "IdValue": "bbfdcff4-fd41-4668-8527-2b664ccdcf01"
+            },
+            "Property": "Position",
+            "Value": "223.554703,-254.134003,5.6199708"
+          }
+        ],
+        "MovedObjects": []
+      },
+      "__PrefabIdToInstanceId": {
+        "bbfdcff4-fd41-4668-8527-2b664ccdcf01": "4f95f343-7034-4a97-a621-3c89417e19a4",
+        "5421c0c1-fc0b-4d4b-a6aa-8a36f5f60241": "6d190e95-f018-4720-999f-5ac4ade5d4e5",
+        "0f38a1d2-b4a0-4d3b-ad4b-442d26f6d495": "352c8822-cd32-426c-9faf-f8cd5fde4fd9",
+        "2394fa53-e07e-4765-a6d1-fabcc2ec0f70": "734bf770-71b3-4753-9410-4ccf8c49ca4c",
+        "5081df38-2e17-4680-8cb9-7aa8197465a7": "8d2a1261-79b7-4d52-88b5-796f7b80dd4a",
+        "86d462d6-2194-4b24-b49d-281eb8c07a2a": "b18055cd-bcca-4d42-8a5d-d93d1eea63ac",
+        "7c05f88c-a013-4791-b10d-3087194a93b5": "d838817f-5177-47b1-8dc3-0ae7baa4446a",
+        "470593f4-bfb2-4a4f-8180-4fd58b5bf241": "28d9e0be-fc37-42d9-82c0-205d9170a69c",
+        "4d4a9c6b-f99d-48ca-8c99-79ab636c1d33": "86e468a3-4caf-4a3c-9b0c-97c74fc7feb7",
+        "94713e5e-b0d4-4a48-80d6-417eb37a9ea1": "255c909d-26a0-4556-ba09-e1b85c5a59dd",
+        "61856974-51c7-4558-ba6e-5dcd9aee14c4": "a64e92c8-0526-4b91-aa31-e9ff4ae3371c"
+      }
+    },
+    {
+      "__guid": "7da8b632-5497-419e-8e09-92f16173e741",
+      "__version": 2,
+      "__Prefab": "bongo/rp/entities/roleplay_door.prefab",
+      "__PrefabInstancePatch": {
+        "AddedObjects": [],
+        "RemovedObjects": [],
+        "PropertyOverrides": [
+          {
+            "Target": {
+              "Type": "GameObject",
+              "IdValue": "5c0b2848-2f1a-4821-8b67-7e108b715ca7"
+            },
+            "Property": "Position",
+            "Value": "145.753494,-231.301895,0.624999285"
+          },
+          {
+            "Target": {
+              "Type": "GameObject",
+              "IdValue": "5c0b2848-2f1a-4821-8b67-7e108b715ca7"
+            },
+            "Property": "Rotation",
+            "Value": "0,0,-0.707106709,0.707106829"
+          }
+        ],
+        "MovedObjects": []
+      },
+      "__PrefabIdToInstanceId": {
+        "5c0b2848-2f1a-4821-8b67-7e108b715ca7": "7da8b632-5497-419e-8e09-92f16173e741",
+        "37ddcf29-6df0-46c6-ac21-9e4c05d34e87": "1cd09176-07d1-4d54-88e9-cde8f1cd8ffa",
+        "0c2c81fc-beb6-4df7-a04e-de6e3dbff7ae": "0ca1f640-10ec-4eb1-a8b3-7580992f60e5",
+        "012ba01a-c345-4855-be53-6a942c1d21e9": "b5f976cd-ed75-4bf8-84d4-3033dec28394",
+        "4c7bf97a-1c50-40b0-8bde-8477712a7fdf": "fe510389-9577-425e-8f86-a2565b9dbd55",
+        "aa7b02ca-2781-4188-af14-7bff30b20362": "4f37ebe8-eeaf-4656-bf21-92588c3be145",
+        "363d322d-e56d-422a-aa43-de0ec59d498b": "fccbced4-88a2-42cb-85e9-5e902032e50a",
+        "07f73016-9b45-4a07-861d-1f64c99a547b": "679f0ba7-f673-4e11-affe-3632dc6b60d5",
+        "c136a90f-132f-4103-9062-9058b99812ca": "a38eeba5-1297-495f-a416-eacc906b97e5",
+        "aabc02e6-1395-4ea6-9c20-7126f3b4b807": "c0b490d9-3d17-4e22-91d9-af103891dfa4"
+      }
+    },
+    {
+      "__guid": "70bb3855-1022-4957-846f-f1182e9764fe",
+      "__version": 2,
+      "__Prefab": "bongo/rp/entities/roleplay_door.prefab",
+      "__PrefabInstancePatch": {
+        "AddedObjects": [],
+        "RemovedObjects": [],
+        "PropertyOverrides": [
+          {
+            "Target": {
+              "Type": "GameObject",
+              "IdValue": "5c0b2848-2f1a-4821-8b67-7e108b715ca7"
+            },
+            "Property": "Name",
+            "Value": "roleplay_door (1)"
+          },
+          {
+            "Target": {
+              "Type": "GameObject",
+              "IdValue": "5c0b2848-2f1a-4821-8b67-7e108b715ca7"
+            },
+            "Property": "Position",
+            "Value": "48.0207596,-228.137207,0.624999285"
+          },
+          {
+            "Target": {
+              "Type": "GameObject",
+              "IdValue": "5c0b2848-2f1a-4821-8b67-7e108b715ca7"
+            },
+            "Property": "Rotation",
+            "Value": "0,0,-0.707106709,0.707106829"
+          },
+          {
+            "Target": {
+              "Type": "Component",
+              "IdValue": "0c2c81fc-beb6-4df7-a04e-de6e3dbff7ae"
+            },
+            "Property": "IsGovernment",
+            "Value": true
+          }
+        ],
+        "MovedObjects": []
+      },
+      "__PrefabIdToInstanceId": {
+        "5c0b2848-2f1a-4821-8b67-7e108b715ca7": "70bb3855-1022-4957-846f-f1182e9764fe",
+        "37ddcf29-6df0-46c6-ac21-9e4c05d34e87": "bd9736ab-1666-43b5-85b4-9a61a7757602",
+        "0c2c81fc-beb6-4df7-a04e-de6e3dbff7ae": "2dd1e7c5-d8df-4347-b882-ee490a1d5c8e",
+        "012ba01a-c345-4855-be53-6a942c1d21e9": "ffd10118-7b82-4396-b1a5-8901fb40bce8",
+        "4c7bf97a-1c50-40b0-8bde-8477712a7fdf": "b1b05ddd-472b-4c93-b6ef-13800e53fe05",
+        "aa7b02ca-2781-4188-af14-7bff30b20362": "bcc9481f-f9a1-4a03-b107-29e806c0c8ad",
+        "363d322d-e56d-422a-aa43-de0ec59d498b": "215920c0-5bb6-4c08-adea-1c16937a96b6",
+        "07f73016-9b45-4a07-861d-1f64c99a547b": "5f3ab9fe-acc6-4254-9553-f2449b94606c",
+        "c136a90f-132f-4103-9062-9058b99812ca": "4f2f2391-b0e4-4b5b-93cd-5d7a72aec936",
+        "aabc02e6-1395-4ea6-9c20-7126f3b4b807": "bc3cf811-ea0f-4e67-afed-6dda86b84d27"
+      }
+    },
+    {
+      "__guid": "2f64f238-b19f-4a65-ab7b-6e2a6aafdc9f",
+      "__version": 2,
+      "__Prefab": "bongo/rp/entities/roleplay_door.prefab",
+      "__PrefabInstancePatch": {
+        "AddedObjects": [],
+        "RemovedObjects": [],
+        "PropertyOverrides": [
+          {
+            "Target": {
+              "Type": "GameObject",
+              "IdValue": "5c0b2848-2f1a-4821-8b67-7e108b715ca7"
+            },
+            "Property": "Name",
+            "Value": "roleplay_door (2)"
+          },
+          {
+            "Target": {
+              "Type": "GameObject",
+              "IdValue": "5c0b2848-2f1a-4821-8b67-7e108b715ca7"
+            },
+            "Property": "Position",
+            "Value": "-203.896118,-228.137222,0.624999285"
+          },
+          {
+            "Target": {
+              "Type": "GameObject",
+              "IdValue": "5c0b2848-2f1a-4821-8b67-7e108b715ca7"
+            },
+            "Property": "Rotation",
+            "Value": "0,0,-0.707106709,0.707106829"
+          },
+          {
+            "Target": {
+              "Type": "Component",
+              "IdValue": "0c2c81fc-beb6-4df7-a04e-de6e3dbff7ae"
+            },
+            "Property": "IsPublic",
+            "Value": true
+          }
+        ],
+        "MovedObjects": []
+      },
+      "__PrefabIdToInstanceId": {
+        "5c0b2848-2f1a-4821-8b67-7e108b715ca7": "2f64f238-b19f-4a65-ab7b-6e2a6aafdc9f",
+        "37ddcf29-6df0-46c6-ac21-9e4c05d34e87": "54b1a867-cd45-4c4d-be8c-273cdffcc4c2",
+        "0c2c81fc-beb6-4df7-a04e-de6e3dbff7ae": "2f10a87d-9b83-4f17-8ba1-fec0a8ba58d5",
+        "012ba01a-c345-4855-be53-6a942c1d21e9": "92826437-5a7b-4f1a-bc51-01e53517b99f",
+        "4c7bf97a-1c50-40b0-8bde-8477712a7fdf": "d7045da4-0ba9-4c0c-9440-f14c47b2648a",
+        "aa7b02ca-2781-4188-af14-7bff30b20362": "640a168a-9a64-4764-9328-4a2272f71048",
+        "363d322d-e56d-422a-aa43-de0ec59d498b": "48d602b8-c25f-4c18-8547-7b60228cd37e",
+        "07f73016-9b45-4a07-861d-1f64c99a547b": "d08e4040-6e34-456a-8cce-6150d95f8b06",
+        "c136a90f-132f-4103-9062-9058b99812ca": "5169bcda-48c3-4725-aa6c-af873ded52d7",
+        "aabc02e6-1395-4ea6-9c20-7126f3b4b807": "b2771c0e-81b4-4505-8019-bfa2ab2f8f1b"
+      }
+    },
+    {
+      "__guid": "6c2c2aac-3471-43ba-988e-b22d2c4cab77",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "Spawn",
+      "Position": "-100,100,2",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 0,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Sandbox.SpawnPoint",
+          "__guid": "7f2dec96-6c19-43bc-8177-514517f1c537",
+          "__enabled": true,
+          "Flags": 0,
+          "Color": "0.8902,0.31765,0.05098,1"
+        }
+      ],
+      "Children": []
+    }
+  ],
+  "SceneProperties": {
+    "NetworkInterpolation": true,
+    "TimeScale": 1,
+    "WantsSystemScene": true,
+    "Metadata": {},
+    "NavMesh": {
+      "Enabled": false,
+      "IncludeStaticBodies": true,
+      "IncludeKeyframedBodies": true,
+      "EditorAutoUpdate": false,
+      "AgentHeight": 64,
+      "AgentRadius": 16,
+      "AgentStepSize": 18,
+      "AgentMaxSlope": 40,
+      "ExcludedBodies": "",
+      "IncludedBodies": "",
+      "DeferGeneration": false,
+      "CustomBounds": false
+    }
+  },
+  "ResourceVersion": 3,
+  "Title": "RP door test",
+  "Description": "bongo.game: three roleplay doors (buyable, government, public) and a printer on a flat box, for testing the RP layer.",
+  "__references": [],
+  "__version": 3
+}

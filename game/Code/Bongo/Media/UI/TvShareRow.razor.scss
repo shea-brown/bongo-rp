@@ -1,0 +1,40 @@
+// bongo: the TV panel's screen share row (TvShareRow.razor). Buttons, sections and hints come from TvPanel.razor.scss;
+// these are the row's own pieces. A child panel lays out in a row by default, so the root stacks its lines.
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+$hp: #ff6170;
+
+TvShareRow {
+    flex-direction: column;
+    flex-shrink: 0;
+
+    .live {
+        flex-direction: row;
+        align-items: center;
+        margin-left: 10px;
+        padding: 2px 8px;
+        border-radius: 6px;
+        background-color: rgba(255, 97, 112, 0.18);
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 4px;
+            margin-right: 6px;
+            background-color: $hp;
+        }
+
+        label {
+            font-size: 12px;
+            font-weight: 700;
+            color: $hp;
+        }
+    }
+
+    .who {
+        font-size: 14px;
+        color: $dim;
+        align-self: center;
+    }
+}

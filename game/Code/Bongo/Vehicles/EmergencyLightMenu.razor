@@ -1,0 +1,206 @@
+@using Sandbox;
+@namespace Bongo.Vehicles
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: the emergency light menu (2026-12-03). In an emergency vehicle, holding the headlight key (H)
+    opens it in the lower middle and frees the mouse; click to switch the light bar and siren and pick a flash
+    pattern. Letting go of the key (or Escape) closes it. Opened and closed by CarLamps on the driver's machine;
+    every click asks the host (EmergencyLights.RequestSet), so the buttons show the synced state.
+    Also the first-time tip: the first time this session the driver takes the wheel, a small card says what H
+    does (with the light bar menu in an emergency vehicle), for a few seconds or until they press H.
+*@
+
+<root>
+    @if ( HintCar is { } car )
+    {
+        <div class="tip glass @(HintFading ? "fading" : "")">
+            <label class="key">@HintKey</label>
+            <div class="lines">
+                @if ( car.HasLightMenu )
+                {
+                    <label class="line">Tap for headlights</label>
+                    <label class="line">Hold for the light bar menu</label>
+                }
+                else
+                {
+                    <label class="line">Headlights</label>
+                }
+            </div>
+        </div>
+    }
+
+    @if ( Target is { } lights )
+    {
+        <div class="menu glass">
+            <div class="head">
+                <label class="title">Emergency lights</label>
+                <label class="hint">Release @KeyLabel to close</label>
+            </div>
+
+            <div class="toggles">
+                <div class="toggle @(lights.LightsOn ? "on" : "")" @onclick="@ToggleLights">
+                    <label class="name">Light bar</label>
+                    <label class="state">@(lights.LightsOn ? "On" : "Off")</label>
+                </div>
+                <div class="toggle @(lights.SirenOn ? "on" : "")" @onclick="@ToggleSiren">
+                    <label class="name">Siren</label>
+                    <label class="state">@(lights.SirenOn ? "On" : (lights.SirenSound is null ? "No sound yet" : "Off"))</label>
+                </div>
+            </div>
+
+            <label class="section">Flash pattern</label>
+            <div class="patterns">
+                @foreach ( var entry in Patterns )
+                {
+                    var pattern = entry.Pattern;
+                    <div class="pattern @(lights.Pattern == pattern ? "picked" : "")" @onclick="@(() => PickPattern( pattern ))">@entry.Title</div>
+                }
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    static readonly (EmergencyLights.LightPattern Pattern, string Title)[] Patterns =
+    [
+        (EmergencyLights.LightPattern.Alternate, "Alternate"),
+        (EmergencyLights.LightPattern.DoubleFlash, "Double flash"),
+        (EmergencyLights.LightPattern.QuadFlash, "Quad flash"),
+        (EmergencyLights.LightPattern.AllFlash, "All flash"),
+        (EmergencyLights.LightPattern.ArrowLeft, "Arrow left"),
+        (EmergencyLights.LightPattern.ArrowRight, "Arrow right"),
+        (EmergencyLights.LightPattern.CentreOut, "Centre out"),
+    ];
+
+    static EmergencyLights _target;
+
+    /// <summary>The light bar the menu is open for, or null when it's closed.</summary>
+    public static EmergencyLights Target => _target.IsValid() && _target.IsEmergencyVehicle ? _target : null;
+
+    /// <summary>Show the menu for <paramref name="lights"/>; called by CarLamps when the driver holds the key.</summary>
+    public static void Open( EmergencyLights lights ) => _target = lights;
+
+    /// <summary>Close the menu if it's open for <paramref name="lights"/>.</summary>
+    public static void Close( EmergencyLights lights )
+    {
+        if ( _target == lights ) _target = null;
+    }
+
+    const float HintSeconds = 6f;
+    const float HintFadeSeconds = 0.6f;
+
+    static CarLamps _hintCar;
+    static RealTimeSince _hintShown;
+    static bool _seenHeadlightHint;
+    static bool _seenLightMenuHint;
+
+    /// <summary>
+    /// The driver just took the wheel of <paramref name="car"/>: show what H does, once per session (once for
+    /// ordinary cars, once more the first time in an emergency vehicle).
+    /// </summary>
+    public static void ShowFirstTimeHint( CarLamps car )
+    {
+        if ( !car.IsValid() ) return;
+
+        if ( car.HasLightMenu )
+        {
+            if ( _seenLightMenuHint ) return;
+            _seenLightMenuHint = true;
+            _seenHeadlightHint = true;
+        }
+        else
+        {
+            if ( _seenHeadlightHint ) return;
+            _seenHeadlightHint = true;
+        }
+
+        _hintCar = car;
+        _hintShown = 0;
+    }
+
+    /// <summary>Hide the tip for <paramref name="car"/> (H pressed, or they got out).</summary>
+    public static void DismissHint( CarLamps car )
+    {
+        if ( _hintCar == car ) _hintCar = null;
+    }
+
+    static CarLamps HintCar
+    {
+        get
+        {
+            if ( !_hintCar.IsValid() || _hintShown > HintSeconds ) return null;
+            var driver = _hintCar.Driver;
+            return driver.IsValid() && driver.IsLocalPlayer ? _hintCar : null;
+        }
+    }
+
+    static bool HintFading => _hintShown > HintSeconds - HintFadeSeconds;
+
+    static string HintKey => (Input.GetButtonOrigin( HintCar?.HeadlightAction ?? "Headlights" ) ?? "H").ToUpperInvariant();
+
+    string KeyLabel
+    {
+        get
+        {
+            var action = Target?.GetComponent<CarLamps>()?.HeadlightAction ?? "Headlights";
+            return (Input.GetButtonOrigin( action ) ?? "H").ToUpperInvariant();
+        }
+    }
+
+    void ToggleLights()
+    {
+        var lights = Target;
+        if ( lights is null ) return;
+        lights.RequestSet( !lights.LightsOn, !lights.LightsOn && lights.SirenOn, lights.Pattern );
+    }
+
+    void ToggleSiren()
+    {
+        var lights = Target;
+        if ( lights is null ) return;
+        // the siren brings the lights on with it
+        lights.RequestSet( lights.LightsOn || !lights.SirenOn, !lights.SirenOn, lights.Pattern );
+    }
+
+    void PickPattern( EmergencyLights.LightPattern pattern )
+    {
+        var lights = Target;
+        if ( lights is null ) return;
+        lights.RequestSet( true, lights.SirenOn, pattern );
+    }
+
+    protected override void OnUpdate()
+    {
+        var lights = Target;
+        if ( lights is null ) return;
+
+        // only the driver's own menu: close it if they got out
+        var driver = lights.Driver;
+        if ( !driver.IsValid() || !driver.IsLocalPlayer )
+        {
+            _target = null;
+            return;
+        }
+
+        // clicks are for the menu, not the horn (attack1) or anything else on the mouse
+        Input.Clear( "attack1" );
+        Input.Clear( "attack2" );
+
+        if ( Input.EscapePressed )
+        {
+            Input.EscapePressed = false;
+            _target = null;
+        }
+    }
+
+    protected override int BuildHash()
+    {
+        var hint = HashCode.Combine( HintCar, HintFading );
+        var lights = Target;
+        if ( lights is null ) return hint;
+        return HashCode.Combine( hint, lights, lights.LightsOn, lights.SirenOn, lights.Pattern, KeyLabel );
+    }
+}

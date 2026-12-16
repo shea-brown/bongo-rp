@@ -1,0 +1,201 @@
+// bongo: the keypad panel (docs/base-building.md). Same tokens as AtmPanel.razor.scss and RpMenu.razor.scss:
+// Poppins, see-through frosted glass, rounded corners. Sizes are at 1080p; the screen panel scales them. The
+// root stays transparent: a PanelComponent's root always paints.
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+$faint: rgba(236, 241, 248, 0.42);
+$line: rgba(255, 255, 255, 0.14);
+$green: #6ff0b0;
+$red: #ff6170;
+$ink: #11141a;
+$tile: rgba(255, 255, 255, 0.07);
+$tile-line: rgba(255, 255, 255, 0.1);
+
+KeypadPanel {
+    position: absolute;
+    left: 0px;
+    top: 0px;
+    right: 0px;
+    bottom: 0px;
+    pointer-events: none;
+    font-family: Poppins;
+    color: $text;
+    justify-content: center;
+    align-items: center;
+
+    &.open {
+        pointer-events: all;
+    }
+
+    .keypad {
+        width: 320px;
+        flex-direction: column;
+        gap: 14px;
+        padding: 18px 20px 16px 20px;
+        border-radius: 16px;
+        background-color: rgba(14, 18, 26, 0.8);
+        backdrop-filter: blur(30px);
+        border: 1px solid $line;
+        box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.28);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+        pointer-events: all;
+    }
+
+    .head {
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+
+        i {
+            font-size: 22px;
+            color: $dim;
+        }
+
+        .title {
+            font-size: 19px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 200px;
+        }
+
+        .grow {
+            flex-grow: 1;
+        }
+
+        .close {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+
+            i {
+                font-size: 20px;
+                color: $dim;
+            }
+
+            &:hover {
+                background-color: rgba(255, 255, 255, 0.1);
+            }
+        }
+    }
+
+    .display {
+        height: 62px;
+        border-radius: 12px;
+        background-color: rgba(0, 0, 0, 0.32);
+        border: 1px solid $line;
+        justify-content: center;
+        align-items: center;
+
+        .hint {
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: 2px;
+            color: $faint;
+        }
+
+        .dots {
+            font-size: 34px;
+            font-weight: 600;
+            letter-spacing: 8px;
+        }
+
+        &.granted {
+            border: 1px solid rgba(111, 240, 176, 0.6);
+
+            .hint { color: $green; }
+        }
+
+        &.denied {
+            border: 1px solid rgba(255, 97, 112, 0.6);
+
+            .hint { color: $red; }
+        }
+    }
+
+    // takes the number keys while the panel is open; never seen
+    .capture {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .pad {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: space-between;
+
+        .key {
+            width: 88px;
+            height: 52px;
+            border-radius: 10px;
+            background-color: $tile;
+            border: 1px solid $tile-line;
+            justify-content: center;
+            align-items: center;
+            font-size: 22px;
+            font-weight: 600;
+            cursor: pointer;
+
+            i {
+                font-size: 22px;
+                color: $dim;
+            }
+
+            &:hover {
+                background-color: rgba(255, 255, 255, 0.16);
+            }
+
+            &.ok {
+                background-color: white;
+                color: $ink;
+
+                i { color: $ink; }
+
+                &:hover { background-color: #dfe4ec; }
+            }
+        }
+    }
+
+    .status {
+        font-size: 13.5px;
+        color: $dim;
+
+        &.granted { color: $green; }
+        &.denied { color: $red; }
+    }
+
+    .foot {
+        flex-direction: row;
+        align-items: center;
+        gap: 7px;
+        font-size: 12.5px;
+        color: $dim;
+
+        .grow {
+            flex-grow: 1;
+        }
+
+        .key {
+            min-width: 22px;
+            height: 22px;
+            padding: 0px 6px;
+            border-radius: 6px;
+            background-color: rgba(255, 255, 255, 0.92);
+            color: #12151b;
+            font-size: 12px;
+            font-weight: 700;
+            justify-content: center;
+            align-items: center;
+            text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+        }
+    }
+}

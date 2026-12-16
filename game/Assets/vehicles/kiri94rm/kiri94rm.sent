@@ -1,0 +1,12 @@
+{
+  "Prefab": {
+    "Path": "vehicles/kiri94rm/kiri94rm.prefab"
+  },
+  "Title": "Kiri '94 Racemod",
+  "Description": "A mid-90s coupe with a race body kit and a wing.",
+  "Category": "Vehicle",
+  "IncludeCode": false,
+  "Developer": false,
+  "__references": [],
+  "__version": 0
+}

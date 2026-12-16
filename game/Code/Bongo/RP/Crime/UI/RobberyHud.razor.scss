@@ -1,0 +1,113 @@
+// bongo: the robber's robbery strip (docs/jobs-crime-and-trade.md, "Built: robbery rework"). Same tokens as
+// RpHud.razor.scss: Poppins, see-through frosted glass. Sizes are at 1080p. The root stays transparent.
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+$gold: #ffd36b;
+$cash: #6ff0b0;
+$alarm: #ff6b6b;
+
+RobberyHud {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    font-family: Poppins;
+    color: $text;
+    justify-content: center;
+
+    .glass {
+        background-color: rgba(16, 20, 28, 0.54);
+        backdrop-filter: blur(22px);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.28);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+    }
+
+    // below the use prompt (RpUseHint: top 588)
+    .rob {
+        position: absolute;
+        top: 650px;
+        width: 380px;
+        flex-direction: column;
+        gap: 6px;
+        padding: 10px 16px 11px 16px;
+        border-radius: 12px;
+
+        &.stalled {
+            border: 1px solid rgba(255, 107, 107, 0.55);
+
+            .status {
+                color: $alarm;
+            }
+
+            .fill {
+                background-color: rgba(255, 255, 255, 0.4);
+            }
+        }
+
+        &.hurried .status {
+            color: $gold;
+        }
+    }
+
+    .head {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+
+        i {
+            font-size: 18px;
+            color: $cash;
+        }
+
+        .what {
+            flex-grow: 1;
+            font-size: 15px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .left {
+            font-size: 13px;
+            color: $dim;
+            white-space: nowrap;
+        }
+    }
+
+    .bar {
+        height: 6px;
+        border-radius: 99px;
+        background-color: rgba(255, 255, 255, 0.14);
+        overflow: hidden;
+
+        .fill {
+            height: 100%;
+            border-radius: 99px;
+            background-color: $cash;
+        }
+    }
+
+    .status {
+        font-size: 13px;
+        color: $text;
+    }
+
+    .alarm {
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        color: $dim;
+
+        i {
+            font-size: 14px;
+        }
+
+        &.on {
+            color: $alarm;
+        }
+    }
+}

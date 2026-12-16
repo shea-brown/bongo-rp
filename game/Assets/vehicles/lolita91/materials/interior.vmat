@@ -1,0 +1,12 @@
+Layer0
+{
+	shader "shaders/complex.shader_c"
+
+	F_METALNESS_TEXTURE 1
+
+	TextureColor "vehicles/lolita91/textures/UCB_BOTTOM_GT_Dif.png"
+	TextureAmbientOcclusion "materials/default/default_ao.tga"
+	TextureNormal "materials/default/default_normal.tga"
+	TextureRoughness "vehicles/lolita91/textures/UCB_BOTTOM_GT_Rough.png"
+	TextureMetalness "vehicles/lolita91/textures/UCB_BOTTOM_GT_Met.png"
+}

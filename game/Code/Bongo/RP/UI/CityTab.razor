@@ -1,0 +1,283 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits Panel
+
+@*
+    bongo: the Laws tab of the M menu (docs/mockups/civic-v2.html, view 3, "Laws"; docs/jobs-government.md,
+    section 6). Left: the city's laws, numbered (default laws, ordinances in force, the mayor's own), and for
+    the mayor the box to add one and the ordinance switches. Right: the City card (mayor, treasury, tax,
+    lockdown, lottery), the mayor's desk (tax, lottery), the lockdown for whoever may call it, and who's wanted.
+    Built from RpMenu's own pieces (.two, .card, .kv, .btn, .tog, .input); RpMenu.razor.scss styles them and
+    CityTab.razor.scss adds the law list. Changes go to the host through CityState's RPCs.
+*@
+
+<root class="citytab">
+    @{
+        var state = State;
+        var me = Data;
+        var mayor = CitySystem.CurrentMayor;
+        var isMayor = CitySystem.IsMayor( me );
+        var board = CitySystem.GetBoard( state );
+        var textLaws = state.IsValid() ? state.TextLaws.Count : 0;
+    }
+
+    <div class="two">
+        <div class="col">
+            <div class="card">
+                <div class="lawhead">
+                    <label class="h4">City laws</label>
+                    <label class="by">@ByLine( mayor )</label>
+                </div>
+
+                <div class="laws">
+                    @foreach ( var line in board )
+                    {
+                        var number = line.Number;
+                        <div class="law @line.Kind">
+                            <label class="num">@line.Number</label>
+                            <label class="txt">@line.Text</label>
+                            @if ( line.Kind == "ordinance" )
+                            {
+                                <label class="tag">Enforced</label>
+                            }
+                            @if ( line.SecondsUntilInForce > 0f )
+                            {
+                                <label class="tag pending">In force in @Clock( line.SecondsUntilInForce )</label>
+                            }
+                            @if ( isMayor && line.Kind == "text" )
+                            {
+                                <i class="rm" @onclick="@(() => RemoveLaw( number ))">close</i>
+                            }
+                        </div>
+                    }
+                </div>
+
+                @if ( isMayor )
+                {
+                    <div class="input addlaw">
+                        <TextEntry @ref="LawEntry" class="name-entry" Placeholder="Write a new law" />
+                        <div class="btn @(textLaws >= CitySystem.MaxTextLaws ? "disabled" : "")" @onclick="@AddLaw"><label>Add law</label></div>
+                    </div>
+                    <label class="note">@($"Up to {CitySystem.MaxTextLaws} laws of {CitySystem.MaxLawLength} characters, in force {(int)CitySystem.LawGraceSeconds} s after you post them. Police enforce these by hand. Your laws, ordinances and tax end when you leave office.")</label>
+                }
+                else
+                {
+                    <label class="note">Police can arrest anyone caught breaking an enforced law. The rest are up to the police.</label>
+                }
+            </div>
+
+            @if ( isMayor && state.IsValid() )
+            {
+                <div class="card">
+                    <label class="h4">Ordinances</label>
+                    @foreach ( var info in CitySystem.OrdinanceList )
+                    {
+                        var on = state.HasOrdinance( info.Ordinance );
+                        <div class="ord">
+                            <div class="g">
+                                <label class="b">@info.Title</label>
+                                <label class="p">@info.LawText</label>
+                            </div>
+                            <div class="tog @(on ? "on" : "")" @onclick="@(() => SetOrdinance( info.Ordinance, !on ))"><div class="knob"></div></div>
+                        </div>
+                    }
+                    <label class="note">@($"The game enforces these: police can jail anyone caught breaking one. Each can change once every {(int)(CitySystem.OrdinanceCooldownSeconds / 60)} minutes.")</label>
+                </div>
+            }
+        </div>
+
+        <div class="col">
+            <div class="card">
+                <label class="h4">City</label>
+                <div class="kv"><label>Mayor</label><label class="v">@(mayor.IsValid() ? mayor.DisplayName : "Nobody")</label></div>
+                <div class="kv"><label>Treasury</label><label class="v">@MoneyFormatter.Format( state?.Treasury ?? 0 )</label></div>
+                <div class="kv"><label>Salary tax</label><label class="v">@(state?.TaxPercent ?? 0)%</label></div>
+                <div class="kv"><label>Lockdown</label><label class="v">@LockdownText( state )</label></div>
+                <div class="kv"><label>Lottery</label><label class="v">@LotteryText( state )</label></div>
+            </div>
+
+            @if ( isMayor && state.IsValid() )
+            {
+                <div class="card">
+                    <label class="h4">Salary tax</label>
+                    <div class="choices">
+                        @foreach ( var percent in TaxChoices )
+                        {
+                            var p = percent;
+                            var current = state.TaxPercent == p;
+                            <div class="btn small @(current ? "" : "ghost") @(!current && TaxLocked( state ) ? "disabled" : "")" @onclick="@(() => SetTax( p ))"><label>@p%</label></div>
+                        }
+                    </div>
+                    <label class="note">@TaxNote( state )</label>
+                </div>
+
+                <div class="card">
+                    <label class="h4">Lottery</label>
+                    <div class="choices">
+                        @foreach ( var fee in LotteryFees )
+                        {
+                            var f = fee;
+                            <div class="btn small ghost @(LotteryLocked( state ) ? "disabled" : "")" @onclick="@(() => StartLottery( f ))"><label>@MoneyFormatter.Format( f ) ticket</label></div>
+                        }
+                    </div>
+                    <label class="note">@LotteryNote( state )</label>
+                </div>
+            }
+
+            @if ( CitySystem.CanCallLockdown( me ) && state.IsValid() )
+            {
+                <div class="card">
+                    <label class="h4">Lockdown</label>
+                    @if ( state.LockdownPhase == CityLockdownPhase.None )
+                    {
+                        <div class="input">
+                            <TextEntry @ref="LockdownEntry" class="name-entry" Placeholder="Reason, shown to everyone" />
+                            <div class="btn @(Time.Now < state.NextLockdown ? "disabled" : "")" @onclick="@CallLockdown"><label>Call lockdown</label></div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="kv"><label>@state.LockdownReason</label><label class="v">@LockdownText( state )</label></div>
+                        <div class="btn ghost" @onclick="@EndLockdown"><label>End lockdown</label></div>
+                    }
+                    <label class="note">@LockdownNote( state )</label>
+                </div>
+            }
+
+            @{ var wanted = Wanted; }
+            @if ( wanted.Count > 0 )
+            {
+                <div class="card wantedcard">
+                    <label class="h4">Wanted now</label>
+                    @foreach ( var w in wanted )
+                    {
+                        <div class="kv"><label class="v">@w.DisplayName</label><label>@Clock( w.WantedSecondsLeft )</label></div>
+                        <label class="why">@w.WantedReason</label>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</root>
+
+@code
+{
+    static readonly int[] AllTaxChoices = [0, 5, 10, 15]; // 2026-12-13: 15% is the cap
+    static readonly int[] LotteryFees = [50, 250, 1000, 2500, 5000, 10000];
+
+    TextEntry LawEntry;
+    TextEntry LockdownEntry;
+
+    CityState State => CityState.Current;
+    PlayerData Data => PlayerData.All.FirstOrDefault( x => x.IsValid() && x.IsMe );
+
+    static IEnumerable<int> TaxChoices => AllTaxChoices.Where( x => x <= CitySystem.MaxTaxPercent );
+
+    List<PlayerData> Wanted => PlayerData.All
+        .Where( x => x.IsValid() && x.IsWanted && x.Network.Owner is not null )
+        .OrderBy( x => x.WantedSecondsLeft )
+        .Take( 6 )
+        .ToList();
+
+    static string ByLine( PlayerData mayor ) => mayor.IsValid()
+        ? $"Set by Mayor {mayor.DisplayName}"
+        : "No mayor: default laws only";
+
+    /// <summary>"4:12", "0:09".</summary>
+    static string Clock( float seconds )
+    {
+        var whole = Math.Max( 0, (int)MathF.Ceiling( seconds ) );
+        return $"{whole / 60}:{whole % 60:00}";
+    }
+
+    static string LockdownText( CityState state ) => state?.LockdownPhase switch
+    {
+        CityLockdownPhase.Warning => $"Starts in {Clock( state.LockdownSecondsLeft )}",
+        CityLockdownPhase.Active => $"{Clock( state.LockdownSecondsLeft )} left",
+        _ => CitySystem.IsStayIndoorsTime( state ) ? "Night curfew" : "None",
+    };
+
+    static string LotteryText( CityState state ) => state is not null && state.LotteryActive
+        ? $"{MoneyFormatter.Format( state.LotteryFee )} a ticket, {Clock( state.LotterySecondsLeft )}"
+        : "None";
+
+    static bool TaxLocked( CityState state ) => Time.Now < state.NextTaxChange;
+
+    static string TaxNote( CityState state ) => TaxLocked( state )
+        ? $"Taken from every salary into the treasury. You can change it again in {Clock( state.NextTaxChange - Time.Now )}."
+        : $"Taken from every salary into the treasury. You can change it once every {(int)(CitySystem.TaxCooldownSeconds / 60)} minutes.";
+
+    static bool LotteryLocked( CityState state ) => state.LotteryActive || Time.Now < state.NextLottery;
+
+    static string LotteryNote( CityState state )
+    {
+        if ( state.LotteryActive )
+            return $"Running: {state.LotteryTickets} tickets, pot {MoneyFormatter.Format( state.LotteryPot )}.";
+
+        var wait = Time.Now < state.NextLottery ? $" Next one in {Clock( state.NextLottery - Time.Now )}." : "";
+        return $"Everyone else has {(int)CitySystem.LotteryDurationSeconds} s to buy a ticket; the city keeps {CitySystem.LotteryCutPercent}% of the pot. Needs {CitySystem.LotteryMinPlayers} other players online.{wait}";
+    }
+
+    static string LockdownNote( CityState state )
+    {
+        if ( state.LockdownPhase != CityLockdownPhase.None )
+            return $"Called by {state.LockdownBy}. Police can arrest anyone caught outdoors while it's in force.";
+
+        var wait = Time.Now < state.NextLockdown ? $" Next one in {Clock( state.NextLockdown - Time.Now )}." : "";
+        return $"Everyone gets {(int)CitySystem.LockdownWarningSeconds} s to get indoors, then for {(int)(CitySystem.LockdownActiveSeconds / 60)} minutes police can arrest anyone outdoors who isn't Government.{wait}";
+    }
+
+    void AddLaw()
+    {
+        var text = LawEntry?.Text;
+        if ( string.IsNullOrWhiteSpace( text ) ) return;
+
+        State?.RequestAddLaw( text );
+        LawEntry.Text = "";
+    }
+
+    void RemoveLaw( int number ) => State?.RequestRemoveLaw( number );
+
+    void SetOrdinance( CityOrdinance ordinance, bool on ) => State?.RequestSetOrdinance( (int)ordinance, on );
+
+    void SetTax( int percent )
+    {
+        var state = State;
+        if ( state is null || state.TaxPercent == percent ) return;
+        state.RequestSetTax( percent );
+    }
+
+    void StartLottery( int fee ) => State?.RequestStartLottery( fee );
+
+    void CallLockdown()
+    {
+        var reason = LockdownEntry?.Text;
+        if ( string.IsNullOrWhiteSpace( reason ) ) return;
+
+        State?.RequestLockdown( reason );
+        LockdownEntry.Text = "";
+    }
+
+    void EndLockdown() => State?.RequestEndLockdown();
+
+    protected override int BuildHash()
+    {
+        var state = State;
+        var me = Data;
+        var mayor = CitySystem.CurrentMayor;
+
+        var city = state.IsValid()
+            ? HashCode.Combine( state.Treasury, state.TaxPercent, state.Ordinances, state.LawsBlob, state.LockdownPhase, (int)state.LockdownSecondsLeft, state.LotteryActive, HashCode.Combine( state.LotteryTickets, (int)state.LotterySecondsLeft, (int)(state.NextTaxChange - Time.Now), (int)(state.NextLottery - Time.Now), (int)(state.NextLockdown - Time.Now) ) )
+            : 0;
+
+        // text laws count down to "in force"
+        var pending = state.IsValid() ? state.TextLaws.Sum( x => (int)MathF.Ceiling( x.SecondsUntilInForce ) ) : 0;
+
+        var wanted = 0;
+        foreach ( var w in Wanted )
+            wanted = HashCode.Combine( wanted, w.DisplayName, (int)w.WantedSecondsLeft, w.WantedReason );
+
+        return HashCode.Combine( city, pending, wanted, mayor?.DisplayName, me?.JobDefinitionPath, CitySystem.IsCurfewHour );
+    }
+}

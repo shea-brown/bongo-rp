@@ -1,0 +1,636 @@
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Bongo.Vehicles
+@inherits PanelComponent
+
+@*
+    bongo: the car radio picker (2026-12-10: "you press the scroll wheel button to, like, trigger it, and then
+    it pops up, and then you can scroll through, and then, like, pressing scroll wheel again to make your selection.
+    And like while you're scrolling in this menu, it doesn't adjust your camera view."). GTA's radio wheel as a
+    short list on the right: Off, this machine's recent stations (RecentStations), the server's stations, then the
+    directory's Popular list (RadioDirectory, fetched on this machine). The driver only; passengers get a one-line
+    notice. Input is read by CarRadioPickerInput before the camera zoom and the weapon selector see the wheel. Picks
+    go to the host through the player (Player.CarRadio.cs, CarRadio.HandlePick), with the panel's checks.
+    The root stays transparent (a PanelComponent's root always paints).
+*@
+
+<root>
+    @if ( _toast is not null && _sinceToast < ToastSeconds )
+    {
+        <div class="toast glass @(_sinceToast > ToastSeconds - FadeSeconds ? "fading" : "") @(_toastOk ? "" : "bad")">
+            <i>@(_toastOk ? "radio" : "block")</i>
+            <label class="line">@_toast</label>
+        </div>
+    }
+    else if ( ShowingHint )
+    {
+        <div class="toast glass @(_sinceHint > HintSeconds - FadeSeconds ? "fading" : "")">
+            <label class="key">@KeyLabel</label>
+            <label class="line">Car radio</label>
+        </div>
+    }
+
+    @if ( IsOpen && _entries.Count > 0 )
+    {
+        <div class="picker glass">
+            <div class="head">
+                <label class="title">Radio</label>
+                <label class="hint">Scroll, then @KeyLabel.ToLowerInvariant()</label>
+            </div>
+
+            <div class="list">
+                @if ( WindowStart > 0 )
+                {
+                    <label class="more">@($"{WindowStart} more")</label>
+                }
+
+                @for ( var i = WindowStart; i < WindowEnd; i++ )
+                {
+                    var entry = _entries[i];
+                    var current = IsCurrent( entry );
+                    if ( GroupStartsAt( i ) )
+                    {
+                        <label class="group">@GroupTitle( entry )</label>
+                    }
+                    @if ( entry.Kind == EntryKind.Volume )
+                    {
+                        <div class="row volume @(i == _highlight ? "hl" : "") @(_adjusting ? "adjusting" : "")">
+                            <i class="mark">@(VolumeShown <= 0 ? "volume_off" : "volume_up")</i>
+                            <div class="text">
+                                <label class="name">@(_adjusting ? $"Volume: scroll, then {KeyLabel.ToLowerInvariant()}" : "Volume")</label>
+                                <div class="vol">
+                                    <div class="track"><div class="fill" style="width: @(VolumeShown)%"></div></div>
+                                    <label class="pct">@(VolumeShown)%</label>
+                                </div>
+                            </div>
+                        </div>
+                        continue;
+                    }
+                    <div class="row @(i == _highlight ? "hl" : "") @(current ? "current" : "")">
+                        <i class="mark">@(current ? "graphic_eq" : entry.Kind == EntryKind.Off ? "power_settings_new" : "")</i>
+                        <div class="text">
+                            <label class="name">@entry.Name</label>
+                            @if ( !string.IsNullOrEmpty( entry.Sub ) )
+                            {
+                                <label class="sub">@entry.Sub</label>
+                            }
+                        </div>
+                    </div>
+                }
+
+                @if ( WindowEnd < _entries.Count )
+                {
+                    <label class="more">@($"{_entries.Count - WindowEnd} more")</label>
+                }
+            </div>
+
+            @if ( StateLine is { } state )
+            {
+                <label class="state">@state</label>
+            }
+        </div>
+    }
+</root>
+
+@code
+{
+    public enum EntryKind { Off, Volume, Recent, Station, Popular }
+
+    /// <summary>
+    /// One line in the picker. Recent and Popular carry a link; Station an index into the host's list. Popular entries
+    /// carry their genre in <paramref name="Group"/> (the directory's mainstream genres, <see cref="PickerGenres"/>).
+    /// </summary>
+    public sealed record Entry( EntryKind Kind, string Name, string Sub, string Url, int Index, string Uuid, string Key, string Group = null );
+
+    /// <summary>Rows on screen at once; the list scrolls under the highlight.</summary>
+    const int VisibleRows = 9;
+
+    /// <summary>
+    /// The directory genres the picker lists, a few stations each, best liked first (2026-12-10: "more like kind of
+    /// mainstream, like rap, hip hop, pop, stuff of that nature, like 80s").
+    /// </summary>
+    static readonly string[] PickerGenres = ["Top hits", "Hip hop & rap", "R&B", "Pop", "80s", "Rock", "Country"];
+
+    /// <summary>Stations per genre in the picker.</summary>
+    const int PerGenre = 3;
+
+    /// <summary>The volume knob's step per wheel notch, in percent.</summary>
+    const int VolumeStep = 5;
+
+    /// <summary>
+    /// The picker closes by itself after this long untouched (2026-12-10: "I feel like it could also probably
+    /// just have like an inactivity timeout of a few seconds"); turning the volume knob keeps what's set.
+    /// </summary>
+    const float IdleCloseSeconds = 5f;
+
+    const float ToastSeconds = 3f;
+    const float FadeSeconds = 0.6f;
+    const float HintSeconds = 6f;
+
+    /// <summary>The "middle mouse: car radio" tip shows the first few times someone drives, never after they used it.</summary>
+    const string HintCookie = "bongo.media.radio_hint_count";
+    const int HintTimes = 3;
+
+    public static CarRadioPicker Current { get; private set; }
+
+    /// <summary>The picker is open on this machine: the wheel is the picker's, not the camera's (CarCameraZoom).</summary>
+    public static bool IsPickerOpen => Current is { IsOpen: true };
+
+    public bool IsOpen { get; private set; }
+
+    FourWheelVehicle _car;
+    MediaPanelInfo _info;
+    List<RecentStation> _recents = new();
+    List<Entry> _entries = new();
+    int _highlight;
+    bool _scrolled;
+
+    // the directory's Popular list, kept between opens (RadioDirectory caches it five minutes too)
+    readonly RadioDirectory _directory = new();
+    List<(string Genre, DirectoryStation Station)> _popular;
+    bool _popularLoading;
+    bool _popularFailed;
+
+    // the last pick, so an accepted one goes into the recent list
+    Entry _pending;
+    RealTimeSince _sincePending;
+
+    string _toast;
+    bool _toastOk;
+    RealTimeSince _sinceToast;
+
+    // the volume knob (2026-12-10: "maybe there could be like a volume slider that you can kind of get into by
+    // clicking with the middle mouse and then adjust it from there, and then click middle mouse again to get back out")
+    bool _adjusting;
+    int _volumePct;
+    int _volumeBefore;
+
+    int VolumeShown => _adjusting ? _volumePct : (int)MathF.Round( (Speaker?.Volume ?? 0f) * 100f );
+
+    RealTimeSince _sinceInput;
+
+    bool _wasDriver;
+    bool _hintActive;
+    RealTimeSince _sinceHint;
+
+    bool ShowingHint => _hintActive && _sinceHint < HintSeconds;
+
+    bool LinksAllowed => _info?.AllowLinks ?? true;
+
+    int WindowStart => Math.Clamp( _highlight - VisibleRows / 2, 0, Math.Max( 0, _entries.Count - VisibleRows ) );
+
+    int WindowEnd => Math.Min( _entries.Count, WindowStart + VisibleRows );
+
+    Entry Highlighted => _highlight >= 0 && _highlight < _entries.Count ? _entries[_highlight] : null;
+
+    MediaSpeaker Speaker => _car.IsValid() ? _car.GetComponent<MediaSpeaker>() : null;
+
+    static string KeyLabel
+    {
+        get
+        {
+            var origin = Input.GetButtonOrigin( "ToolMenu" );
+            if ( string.IsNullOrWhiteSpace( origin ) || origin.Replace( " ", "" ).Equals( "mouse3", StringComparison.OrdinalIgnoreCase ) )
+                return "Middle mouse";
+            return origin.ToUpperInvariant();
+        }
+    }
+
+    string StateLine
+    {
+        get
+        {
+            if ( _info is not null && !LinksAllowed )
+                return _info.Stations.Count == 0 ? "No stations are set up on this server." : null;
+            if ( _popularLoading && _popular is null ) return "Looking up popular stations...";
+            if ( _popularFailed && _popular is null ) return "Couldn't reach the station directory.";
+            return null;
+        }
+    }
+
+    static string GroupTitle( Entry entry ) => entry.Group ?? entry.Kind switch
+    {
+        EntryKind.Recent => "Recent",
+        EntryKind.Station => "This server",
+        EntryKind.Popular => "Popular",
+        _ => ""
+    };
+
+    bool GroupStartsAt( int i )
+    {
+        var entry = _entries[i];
+        if ( entry.Kind is EntryKind.Off or EntryKind.Volume ) return false;
+        return i == WindowStart || GroupTitle( _entries[i - 1] ) != GroupTitle( entry ) || _entries[i - 1].Kind != entry.Kind;
+    }
+
+    bool IsCurrent( Entry entry )
+    {
+        var speaker = Speaker;
+        var playing = speaker.IsValid() && speaker.IsPlaying;
+
+        return entry.Kind switch
+        {
+            EntryKind.Off => !playing,
+            EntryKind.Volume => false,
+            EntryKind.Station => playing && string.Equals( speaker.Title, entry.Name, StringComparison.OrdinalIgnoreCase ),
+            _ => playing && string.Equals( speaker.Url, entry.Url, StringComparison.OrdinalIgnoreCase ),
+        };
+    }
+
+    // ---- input, called by CarRadioPickerInput before the camera and the weapon selector ----
+
+    internal void Tick()
+    {
+        var player = Player.FindLocalPlayer();
+        var car = CarRadio.CarOf( player );
+        var driver = CarRadio.IsDriver( car, player );
+
+        UpdateHint( driver );
+
+        if ( !IsOpen )
+        {
+            if ( !car.IsValid() || !Input.Pressed( "ToolMenu" ) ) return;
+            Input.Clear( "ToolMenu" );
+
+            if ( !driver )
+            {
+                Notices.AddNotice( "radio", Color.White, "Only the driver can change the car radio.", 2 );
+                return;
+            }
+
+            if ( !OtherMenuOpen ) Open( car );
+            return;
+        }
+
+        if ( !driver || car != _car || player.Health <= 0 || OtherMenuOpen )
+        {
+            Close();
+            return;
+        }
+
+        // Esc or right click backs out (2026-12-10: "For some reason, I reached for right click for this, like to
+        // dismiss it"; seated, right click does nothing else)
+        var rightClick = Input.Pressed( "attack2" );
+        if ( Input.EscapePressed || rightClick )
+        {
+            Input.EscapePressed = false;
+            if ( rightClick ) Input.Clear( "attack2" );
+            if ( _adjusting ) StopAdjusting( false );
+            else Close();
+            return;
+        }
+
+        if ( _sinceInput > IdleCloseSeconds )
+        {
+            if ( _adjusting ) StopAdjusting( true );
+            Close();
+            return;
+        }
+
+        // the wheel is ours while open: not the camera zoom, not the weapon selector
+        var wheel = Input.MouseWheel.y;
+        Sandbox.Inventory.ConsumeMouseWheel();
+        if ( MathF.Abs( wheel ) > 0.01f || Input.Pressed( "ToolMenu" ) ) _sinceInput = 0;
+
+        if ( _adjusting )
+        {
+            if ( MathF.Abs( wheel ) > 0.01f )
+            {
+                var steps = Math.Max( 1, (int)MathF.Round( MathF.Abs( wheel ) ) );
+                var next = Math.Clamp( _volumePct + (wheel > 0 ? steps : -steps) * VolumeStep, 0, 100 );
+                if ( next != _volumePct )
+                {
+                    _volumePct = next;
+                    MediaAudioSystem.PreviewVolume = _volumePct / 100f;
+                    Sound.Play( "sounds/ui/ui.hover.sound" );
+                    StateHasChanged();
+                }
+            }
+
+            if ( Input.Pressed( "ToolMenu" ) )
+            {
+                Input.Clear( "ToolMenu" );
+                StopAdjusting( true );
+            }
+
+            return;
+        }
+
+        if ( MathF.Abs( wheel ) > 0.01f && _entries.Count > 0 )
+        {
+            var steps = Math.Max( 1, (int)MathF.Round( MathF.Abs( wheel ) ) );
+            var next = Math.Clamp( _highlight + (wheel > 0 ? -steps : steps), 0, _entries.Count - 1 );
+            if ( next != _highlight )
+            {
+                _highlight = next;
+                _scrolled = true;
+                Sound.Play( "sounds/ui/ui.hover.sound" );
+                StateHasChanged();
+            }
+        }
+
+        if ( Input.Pressed( "ToolMenu" ) )
+        {
+            Input.Clear( "ToolMenu" );
+            Confirm();
+        }
+    }
+
+    static bool OtherMenuOpen =>
+        SpawnMenuHost.IsOpen
+        || Bongo.RP.UI.RpPhone.IsUp
+        || Bongo.RP.UI.RpMenu.Current is { IsOpen: true }
+        || Bongo.RP.UI.RpInventoryScreen.Current is { IsOpen: true }
+        || Bongo.Media.UI.MediaPanel.Current is { IsOpen: true }
+        || EmergencyLightMenu.Target is not null;
+
+    void Open( FourWheelVehicle car )
+    {
+        _car = car;
+        _info = null;
+        _scrolled = false;
+        _pending = null;
+        _recents = RecentStations.Load();
+        _sinceInput = 0;
+        IsOpen = true;
+
+        // they found the key: no more tips
+        _hintActive = false;
+        Game.Cookies.Set( HintCookie, HintTimes );
+
+        Rebuild();
+        Player.FindLocalPlayer()?.RequestCarRadioInfo();
+        Sound.Play( "sounds/ui/ui.select.sound" );
+        StateHasChanged();
+    }
+
+    public void Close()
+    {
+        if ( !IsOpen ) return;
+
+        if ( _adjusting ) StopAdjusting( false );
+        IsOpen = false;
+        _info = null;
+        StateHasChanged();
+    }
+
+    /// <summary>Middle mouse on the volume row: the wheel turns the volume (heard here at once) until middle mouse again.</summary>
+    void StartAdjusting()
+    {
+        var speaker = Speaker;
+        if ( !speaker.IsValid() ) return;
+
+        _adjusting = true;
+        _sinceInput = 0;
+        _volumeBefore = (int)MathF.Round( speaker.Volume * 100f );
+        _volumePct = _volumeBefore;
+        MediaAudioSystem.PreviewSpeaker = speaker;
+        MediaAudioSystem.PreviewVolume = speaker.Volume;
+        Sound.Play( "sounds/ui/ui.select.sound" );
+        StateHasChanged();
+    }
+
+    /// <summary>Back to the list: <paramref name="keep"/> sends the new volume to the host (Esc puts it back).</summary>
+    void StopAdjusting( bool keep )
+    {
+        if ( !_adjusting ) return;
+        _adjusting = false;
+
+        if ( keep && _volumePct != _volumeBefore )
+        {
+            Player.FindLocalPlayer()?.RequestCarRadioVolume( _volumePct );
+            Sound.Play( "sounds/ui/ui.select.sound" );
+            _ = ReleasePreviewAsync( Speaker, _volumePct / 100f );
+        }
+        else
+        {
+            MediaAudioSystem.PreviewSpeaker = null;
+        }
+
+        StateHasChanged();
+    }
+
+    /// <summary>Keep hearing the new volume until the host's value arrives (or it refused, or a few seconds pass).</summary>
+    async Task ReleasePreviewAsync( MediaSpeaker speaker, float volume )
+    {
+        RealTimeSince since = 0;
+        while ( since < 3f && speaker.IsValid() && MathF.Abs( speaker.Volume - volume ) > 0.001f && MediaAudioSystem.PreviewSpeaker == speaker && !_adjusting )
+            await Task.Delay( 100 );
+
+        if ( !_adjusting && MediaAudioSystem.PreviewSpeaker == speaker )
+            MediaAudioSystem.PreviewSpeaker = null;
+    }
+
+    /// <summary>Middle mouse again: tune in the highlighted entry, unless they didn't scroll or it's what's on.</summary>
+    void Confirm()
+    {
+        var entry = Highlighted;
+        if ( entry?.Kind == EntryKind.Volume )
+        {
+            StartAdjusting();
+            return;
+        }
+
+        if ( !_scrolled || entry is null || IsCurrent( entry ) )
+        {
+            Close();
+            return;
+        }
+
+        var player = Player.FindLocalPlayer();
+        if ( player.IsValid() )
+        {
+            var pick = entry.Kind switch
+            {
+                EntryKind.Off => CarRadioPick.Off,
+                EntryKind.Station => CarRadioPick.Station,
+                _ => CarRadioPick.Link,
+            };
+
+            _pending = entry;
+            _sincePending = 0;
+            player.RequestCarRadioPick( (int)pick, entry.Index, entry.Url ?? "", entry.Name ?? "" );
+            Sound.Play( "sounds/ui/ui.select.sound" );
+        }
+
+        Close();
+    }
+
+    // ---- the host's answers (Player.CarRadio.cs) ----
+
+    public void OnInfo( MediaPanelInfo info )
+    {
+        if ( !IsOpen ) return;
+
+        if ( !info.CanControl )
+        {
+            ShowToast( false, "Only the driver can change the car radio." );
+            Close();
+            return;
+        }
+
+        _info = info;
+        if ( info.AllowLinks ) StartPopular();
+        Rebuild();
+        StateHasChanged();
+    }
+
+    public void OnReply( bool ok, string message )
+    {
+        var pending = _pending;
+        _pending = null;
+
+        if ( ok && pending is not null && _sincePending < 10f && pending.Kind is EntryKind.Recent or EntryKind.Popular )
+        {
+            RecentStations.Add( pending.Name, pending.Url );
+            if ( pending.Kind == EntryKind.Popular ) _directory.ReportClick( pending.Uuid );
+        }
+
+        if ( !string.IsNullOrWhiteSpace( message ) ) ShowToast( ok, message );
+    }
+
+    void ShowToast( bool ok, string message )
+    {
+        _toast = message;
+        _toastOk = ok;
+        _sinceToast = 0;
+        StateHasChanged();
+    }
+
+    // ---- the list ----
+
+    void Rebuild()
+    {
+        var keep = Highlighted?.Key;
+        var list = new List<Entry> { new( EntryKind.Off, "Off", null, null, -1, null, "off" ) };
+        if ( Speaker.IsValid() ) list.Add( new Entry( EntryKind.Volume, "Volume", null, null, -1, null, "volume" ) );
+        var urls = new HashSet<string>( StringComparer.OrdinalIgnoreCase );
+
+        if ( LinksAllowed )
+        {
+            foreach ( var recent in _recents )
+                if ( urls.Add( recent.Url ) )
+                    list.Add( new Entry( EntryKind.Recent, recent.Name, null, recent.Url, -1, null, "u:" + recent.Url ) );
+        }
+
+        if ( _info is not null )
+        {
+            foreach ( var station in _info.Stations )
+                list.Add( new Entry( EntryKind.Station, station.Title, station.Genre, null, station.Index, null, "s:" + station.Index ) );
+        }
+
+        if ( LinksAllowed && _popular is not null )
+        {
+            foreach ( var (genre, station) in _popular )
+            {
+                if ( !urls.Add( station.Url ) ) continue;
+                list.Add( new Entry( EntryKind.Popular, station.Name, station.Tags, station.Url, -1, station.Uuid, "u:" + station.Url, genre ) );
+            }
+        }
+
+        _entries = list;
+
+        if ( !_scrolled )
+        {
+            // until they scroll, the highlight sits on what's playing
+            var current = _entries.FindIndex( IsCurrent );
+            _highlight = Math.Max( 0, current );
+        }
+        else
+        {
+            var kept = keep is null ? -1 : _entries.FindIndex( x => x.Key == keep );
+            _highlight = kept >= 0 ? kept : Math.Clamp( _highlight, 0, _entries.Count - 1 );
+        }
+    }
+
+    void StartPopular()
+    {
+        if ( _popularLoading ) return;
+        _ = LoadPopularAsync();
+    }
+
+    async Task LoadPopularAsync()
+    {
+        _popularLoading = true;
+        _popularFailed = false;
+        StateHasChanged();
+
+        try
+        {
+            var genres = PickerGenres
+                .Select( label => RadioDirectory.Genres.FirstOrDefault( g => g.Label == label ) )
+                .Where( g => g is not null )
+                .ToArray();
+            var pages = await GameTask.WhenAll( genres.Select( g => _directory.SearchAsync( "", g, 0, System.Threading.CancellationToken.None ) ) );
+
+            // a few per genre, each station once (the first genre that lists it keeps it)
+            var seen = new HashSet<string>( StringComparer.OrdinalIgnoreCase );
+            var list = new List<(string, DirectoryStation)>();
+            for ( var i = 0; i < genres.Length; i++ )
+            {
+                foreach ( var station in pages[i].Stations.Where( x => seen.Add( x.Url ) ).Take( PerGenre ) )
+                    list.Add( (genres[i].Label, station) );
+            }
+
+            _popular = list;
+        }
+        catch ( Exception ex )
+        {
+            Log.Warning( $"[Media] Station directory (car radio): {ex.Message}" );
+            _popularFailed = true;
+        }
+        finally
+        {
+            _popularLoading = false;
+        }
+
+        if ( IsOpen ) Rebuild();
+        StateHasChanged();
+    }
+
+    // ---- the first-time tip ----
+
+    void UpdateHint( bool driver )
+    {
+        if ( driver == _wasDriver ) return;
+        _wasDriver = driver;
+
+        if ( !driver )
+        {
+            _hintActive = false;
+            return;
+        }
+
+        var shown = Game.Cookies.Get( HintCookie, 0 );
+        if ( shown >= HintTimes ) return;
+
+        Game.Cookies.Set( HintCookie, shown + 1 );
+        _hintActive = true;
+        _sinceHint = 0;
+        StateHasChanged();
+    }
+
+    protected override void OnEnabled()
+    {
+        base.OnEnabled();
+        Current = this;
+    }
+
+    protected override void OnDisabled()
+    {
+        base.OnDisabled();
+        if ( Current == this ) Current = null;
+        IsOpen = false;
+    }
+
+    protected override int BuildHash()
+    {
+        var toast = _toast is not null && _sinceToast < ToastSeconds ? HashCode.Combine( _toast, _toastOk, _sinceToast > ToastSeconds - FadeSeconds ) : 0;
+        var hint = ShowingHint ? HashCode.Combine( _sinceHint > HintSeconds - FadeSeconds, KeyLabel ) : 0;
+        if ( !IsOpen ) return HashCode.Combine( toast, hint );
+
+        var speaker = Speaker;
+        var state = speaker.IsValid() ? HashCode.Combine( speaker.On, speaker.Url, speaker.Title, speaker.PlayId ) : 0;
+        return HashCode.Combine( toast, hint, IsOpen, _highlight, _entries.Count, state, StateLine, HashCode.Combine( _adjusting, VolumeShown ) );
+    }
+}

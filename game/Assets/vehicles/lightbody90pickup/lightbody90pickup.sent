@@ -1,0 +1,12 @@
+{
+  "Prefab": {
+    "Path": "vehicles/lightbody90pickup/lightbody90pickup.prefab"
+  },
+  "Title": "Lightbody '90 MD Pickup",
+  "Description": "A '90 work pickup with an open bed.",
+  "Category": "Vehicle",
+  "IncludeCode": false,
+  "Developer": false,
+  "__references": [],
+  "__version": 0
+}

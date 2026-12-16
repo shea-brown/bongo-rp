@@ -1,0 +1,743 @@
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Bongo.Media.UI
+@inherits PanelComponent
+
+@*
+    bongo: the radio panel (docs/media-radios-tvs.md, "Radio model and panel"). Opened by E on a radio (MediaRadio)
+    or by a bare /music (a radio you look at, your own nearby, or the car you sit in). Whoever may change it (as the
+    owner's MediaSpeaker.Access allows, staff always; a car's driver) gets power, the stations with their genre, volume
+    and a link field; everyone sees what's playing, who put it on and who may change it, and can mute it for
+    themselves. The owner (or staff) sets who may change a radio ("Viewing and control (2026-12-10)"). Every change is a host request
+    (MediaSpeaker.Panel.cs) whose answer shows here. Civic style like the shop and ATM panels; not from a mockup.
+    The root stays transparent (a PanelComponent's root always paints).
+*@
+
+<root class="@(IsOpen ? "open" : "") @(IsOpen && _docked ? "docked" : "")">
+    @if ( IsOpen && _speaker.IsValid() )
+    {
+        <div class="radio" @ref="Body">
+            <div class="head">
+                <i>radio</i>
+                <div class="titles">
+                    <label class="title">@Title</label>
+                    <label class="sub">@Subtitle</label>
+                </div>
+                <div class="grow"></div>
+                <div class="close" @onclick="@Close"><i>close</i></div>
+            </div>
+
+            <div class="now @(Playing ? "on" : "")">
+                <div class="dot"></div>
+                <div class="text">
+                    <label class="cap">@(Playing ? "Now playing" : "Off")</label>
+                    <label class="name">@(Playing ? _speaker.NowPlaying : "Nothing playing")</label>
+                    @if ( !string.IsNullOrWhiteSpace( _speaker.ChangedBy ) )
+                    {
+                        <label class="by">@ByLine</label>
+                    }
+                </div>
+                @if ( CanControl )
+                {
+                    <div class="btn power @(Playing ? "ghost" : "")" @onclick="@TogglePower">
+                        <i>power_settings_new</i>
+                        <label>@(Playing ? "Turn off" : "Turn on")</label>
+                    </div>
+                }
+            </div>
+
+            @if ( !IsCar )
+            {
+                <div class="section-row">
+                    <label class="section">Who can change it</label>
+                    <label class="section-note">@AccessNote</label>
+                </div>
+                @if ( IsAmbient && _speaker.PropertyOwnerSteamId != 0 && (OwnsProperty || Staff.LocalIsStaff) )
+                {
+                    <div class="genres access">
+                        <div class="btn small @(_speaker.AmbientOpen ? "ghost" : "")" @onclick="@(() => SetAmbientOpen( false ))"><label>You and shared</label></div>
+                        <div class="btn small @(_speaker.AmbientOpen ? "" : "ghost")" @onclick="@(() => SetAmbientOpen( true ))"><label>Anyone</label></div>
+                    </div>
+                }
+                @if ( CanSetAccess )
+                {
+                    <div class="genres access">
+                        @foreach ( var choice in MediaAccessRules.Choices )
+                        {
+                            var c = choice;
+                            <div class="btn small @(_speaker.Access == c ? "" : "ghost")" @onclick="@(() => SetAccess( c ))"><label>@MediaAccessRules.Label( c )</label></div>
+                        }
+                    </div>
+                }
+            }
+
+            @if ( CanControl )
+            {
+                @if ( _info is not null && _info.Stations.Count > 0 )
+                {
+                    <label class="section">@(BrowseAllowed ? "This server's stations" : "Stations")</label>
+                    <div class="stations @(BrowseAllowed ? "short" : "")">
+                        @foreach ( var station in _info.Stations )
+                        {
+                            var pick = station;
+                            var current = Playing && string.Equals( _speaker.Title, pick.Title, StringComparison.OrdinalIgnoreCase );
+                            <div class="station @(current ? "active" : "")" @onclick="@(() => PickStation( pick ))">
+                                <i>@(current ? "graphic_eq" : "play_arrow")</i>
+                                <label class="name">@pick.Title</label>
+                                <div class="grow"></div>
+                                <label class="genre">@pick.Genre</label>
+                            </div>
+                        }
+                    </div>
+                }
+                else if ( _info is not null && !BrowseAllowed )
+                {
+                    <label class="section">Stations</label>
+                    <label class="none">No stations are set up on this server yet.</label>
+                }
+
+                @if ( BrowseAllowed )
+                {
+                    <div class="section-row">
+                        <label class="section">Find a station</label>
+                        <label class="section-note">from radio-browser.info</label>
+                    </div>
+                    <TextEntry @ref="SearchEntry" class="search-entry" Placeholder="Search stations by name" MaxLength="@(60)" onsubmit="@SubmitSearch" />
+                    <div class="genres">
+                        <div class="btn small @(_genre is null ? "" : "ghost")" @onclick="@(() => PickGenre( null ))"><label>Popular</label></div>
+                        @foreach ( var genre in RadioDirectory.Genres )
+                        {
+                            var g = genre;
+                            <div class="btn small @(_genre == g ? "" : "ghost")" @onclick="@(() => PickGenre( g ))"><label>@g.Label</label></div>
+                        }
+                    </div>
+
+                    @if ( _browseError is not null )
+                    {
+                        <div class="browse-state">
+                            <label class="error">@_browseError</label>
+                            <div class="grow"></div>
+                            <div class="btn ghost small" @onclick="@(() => StartBrowse( false ))"><label>Try again</label></div>
+                        </div>
+                    }
+                    else if ( _results is null )
+                    {
+                        <label class="none">Looking up stations...</label>
+                    }
+                    else if ( _results.Count == 0 )
+                    {
+                        <label class="none">@EmptyText</label>
+                    }
+                    else
+                    {
+                        <div class="stations browse">
+                            @foreach ( var result in _results )
+                            {
+                                var pick = result;
+                                var current = Playing && string.Equals( _speaker.Url, pick.Url, StringComparison.OrdinalIgnoreCase );
+                                <div class="station found @(current ? "active" : "")" @onclick="@(() => PickDirectoryStation( pick ))">
+                                    <i>@(current ? "graphic_eq" : "play_arrow")</i>
+                                    <div class="info">
+                                        <label class="name">@pick.Name</label>
+                                        @if ( !string.IsNullOrEmpty( pick.Tags ) )
+                                        {
+                                            <label class="tags">@pick.Tags</label>
+                                        }
+                                    </div>
+                                    <label class="meta">@MetaFor( pick )</label>
+                                </div>
+                            }
+                            @if ( _hasMore )
+                            {
+                                <div class="btn ghost small more" @onclick="@(() => StartBrowse( true ))">
+                                    <label>@(_loading ? "Loading..." : "More stations")</label>
+                                </div>
+                            }
+                        </div>
+                    }
+                }
+
+                <div class="section-row">
+                    <label class="section">Volume</label>
+                    <label class="section-note">for everyone nearby</label>
+                    <div class="grow"></div>
+                    <label class="pct">@($"{_speaker.Volume * 100:0}%")</label>
+                </div>
+                <div class="volume">
+                    @for ( var i = 1; i <= VolumeSteps; i++ )
+                    {
+                        var step = i;
+                        <div class="cell @(step <= VolumeLevel ? "on" : "")" @onclick="@(() => SetVolume( step ))"></div>
+                    }
+                </div>
+
+                @if ( _info is null || _info.AllowLinks )
+                {
+                    <label class="section">Play a link</label>
+                    <div class="link">
+                        <TextEntry @ref="LinkEntry" class="link-entry" Placeholder="Paste an MP3 file or radio stream link" />
+                        <div class="btn" @onclick="@PlayLink"><label>Play</label></div>
+                        <div class="btn ghost" @onclick="@(() => MediaBrowser.OpenFor( _speaker ))"><i>travel_explore</i><label>Browse</label></div>
+                    </div>
+                    @if ( !string.IsNullOrEmpty( _linkError ) )
+                    {
+                        <label class="error">@_linkError</label>
+                    }
+                    else
+                    {
+                        <label class="hint">MP3, FLAC, WAV or Opus files, and MP3 radio streams. Not YouTube, .m3u8 or playlist files.</label>
+                    }
+                }
+            }
+            else
+            {
+                <label class="note">@ReadOnlyNote</label>
+            }
+
+            @if ( !string.IsNullOrEmpty( _status ) )
+            {
+                <label class="status @(_statusOk ? "ok" : "bad")">@_status</label>
+            }
+
+            @if ( IsAmbient )
+            {
+                <div class="section-row">
+                    <label class="section">Ambient music</label>
+                    <label class="section-note">every shop radio, just for you</label>
+                </div>
+                <div class="genres">
+                    @foreach ( var level in AmbientLevels )
+                    {
+                        var l = level;
+                        <div class="btn small @(AmbientLevel == l ? "" : "ghost")" @onclick="@(() => SetAmbientMusic( l ))"><label>@(l == 0 ? "Off" : $"{l}%")</label></div>
+                    }
+                </div>
+            }
+
+            <div class="foot">
+                <div class="btn ghost small" @onclick="@ToggleMute">
+                    <i>@(Muted ? "volume_up" : "volume_off")</i>
+                    <label>@(Muted ? "Unmute for me" : "Mute for me")</label>
+                </div>
+                <div class="grow"></div>
+                @if ( _docked )
+                {
+                    <label>Let go of</label>
+                    <label class="key">C</label>
+                    <label>to close</label>
+                }
+                else
+                {
+                    <label class="key">E</label>
+                    <label>or</label>
+                    <label class="key">Esc</label>
+                    <label>to close</label>
+                }
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    /// <summary>Walking further than this from the radio closes the panel (the host accepts up to MediaSpeaker.PanelReach).</summary>
+    const float CloseDistance = 260f;
+
+    const int VolumeSteps = 10;
+
+    public static MediaPanel Current { get; private set; }
+
+    public bool IsOpen { get; private set; }
+
+    MediaSpeaker _speaker;
+    MediaPanelInfo _info;
+    string _status;
+    bool _statusOk;
+    string _linkError;
+    RealTimeSince _sinceOpened;
+    RealTimeSince _sinceClosed = 10f;
+    TextEntry LinkEntry;
+
+    // ---- station browser (client only: the directory is fetched here, a pick goes to the host as a link) ----
+
+    /// <summary>Seconds after the last keystroke before the search box searches.</summary>
+    const float SearchDelay = 0.6f;
+
+    readonly RadioDirectory _directory = new();
+    TextEntry SearchEntry;
+    string _searchText = "";
+    bool _searchPending;
+    RealTimeSince _sinceTyped;
+    DirectoryGenre _genre;
+    List<DirectoryStation> _results;
+    int _page;
+    bool _hasMore;
+    bool _loading;
+    string _browseError;
+    int _browseSerial;
+    System.Threading.CancellationTokenSource _browseCancel;
+    string _pickedUuid;
+    DirectoryStation _picked;
+    RealTimeSince _sincePicked;
+
+    /// <summary>Whoever may change the radio browses, while links are allowed (a pick is a link to the host).</summary>
+    bool BrowseAllowed => _info is null || _info.AllowLinks;
+
+    string EmptyText => RadioDirectory.CleanQuery( _searchText ).Length > 0
+        ? "No station by that name plays in s&box. Try another name or genre."
+        : "Nothing here plays in s&box right now. Try another genre.";
+
+    Player LocalPlayer => Player.FindLocalPlayer();
+
+    bool Playing => _speaker.IsValid() && _speaker.IsPlaying;
+
+    bool Muted => _speaker.IsValid() && _speaker.IsLocallyMuted;
+
+    bool Typing => InputFocus.Current is TextEntry;
+
+    int VolumeLevel => _speaker.IsValid() ? (int)MathF.Round( _speaker.Volume * VolumeSteps ) : 0;
+
+    bool IsCar => _speaker.IsValid() && _speaker.Kind == MediaSpeakerKind.Car;
+
+    bool IsMine => _speaker.IsValid() && _speaker.OwnerSteamId != 0 && _speaker.OwnerSteamId == (long)(Connection.Local?.SteamId ?? default);
+
+    /// <summary>A shop's built-in radio (AmbientRadioSystem): no owner; the property's owner, or anyone while it has none.</summary>
+    bool IsAmbient => _speaker.IsValid() && _speaker.Ambient;
+
+    bool OwnsProperty => IsAmbient && _speaker.PropertyOwnerSteamId != 0 && _speaker.PropertyOwnerSteamId == (long)(Connection.Local?.SteamId ?? default);
+
+    /// <summary>The host's answer once it came; until then a guess (owner, staff, the driver), so the panel doesn't flicker.</summary>
+    bool CanControl => _info?.CanControl ?? (Staff.LocalIsStaff || IsMine || (IsAmbient && (_speaker.PropertyOwnerSteamId == 0 || OwnsProperty || _speaker.AmbientOpen)) || (IsCar && _speaker.Driver is { } driver && driver.IsValid() && !driver.IsProxy));
+
+    string Title => IsCar ? "Car radio" : IsAmbient ? AmbientRadios.Label( _speaker ) : IsMine ? "Your radio" : $"{_speaker.OwnerName ?? "Someone"}'s radio";
+
+    string Subtitle => IsCar ? "The driver picks the music" : IsAmbient ? "Background music, heard inside" : "Heard by everyone within about 30 m";
+
+    string ReadOnlyNote => IsCar
+        ? "Only the driver can change the car radio. You can still mute it for yourself."
+        : IsAmbient ? $"{_speaker.PropertyOwnerName ?? "Someone"} owns this place, so only they and the people they share props with can change its radio. You can still mute it, or turn ambient music down below."
+        : "You can't change this radio. You can still mute it for yourself.";
+
+    /// <summary>The ambient music buttons: this machine's bongo.media.ambient_music, in percent.</summary>
+    static readonly int[] AmbientLevels = [0, 25, 50, 100];
+
+    int AmbientLevel => (int)MathF.Round( AmbientRadios.EffectiveMusicVolume * 100f );
+
+    void SetAmbientMusic( int percent )
+    {
+        ConsoleSystem.SetValue( "bongo.media.ambient_music", (percent / 100f).ToString( System.Globalization.CultureInfo.InvariantCulture ) );
+        _status = percent == 0 ? "Ambient music is off for you (every shop radio). Turn it back on here." : $"Ambient music at {percent}% for you.";
+        _statusOk = true;
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    /// <summary>Who put it on, and who changed it since (volume) when that's someone else.</summary>
+    string ByLine
+    {
+        get
+        {
+            var put = !string.IsNullOrWhiteSpace( _speaker.PutOnBy ) ? _speaker.PutOnBy : _speaker.ChangedBy;
+            var by = Playing ? $"Put on by {put}. " : $"Last changed by {_speaker.ChangedBy}. ";
+            if ( Playing && _speaker.ChangedBy != put ) by += $"Last changed by {_speaker.ChangedBy}. ";
+            return $"{by}Volume {_speaker.Volume * 100:0}%.{(Muted ? " Muted for you." : "")}";
+        }
+    }
+
+    /// <summary>The owner's or staff's machine: they get the "Who can change it" buttons (the host checks too).</summary>
+    bool CanSetAccess => !IsCar && !IsAmbient && (IsMine || Staff.LocalIsStaff);
+
+    string AccessNote => IsAmbient ? AmbientRadios.DescribeAccess( _speaker, OwnsProperty ) + (Staff.LocalIsStaff ? " Staff always can." : "")
+        : CanSetAccess
+        ? (IsMine ? "you choose; staff always can" : $"{_speaker.OwnerName ?? "the owner"} chooses; you're staff")
+        : MediaAccessRules.Describe( _speaker.Access, _speaker.OwnerName, false, "radio" );
+
+    MediaAccess _infoAccess;
+    long _infoPropertyOwner;
+
+    /// <summary>The owner's (or staff's) "Who can change it": a host request; the buttons follow the synced value.</summary>
+    void SetAmbientOpen( bool open )
+    {
+        if ( !_speaker.IsValid() || _speaker.AmbientOpen == open ) return;
+        _speaker.RequestAmbientOpen( open );
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    void SetAccess( MediaAccess access )
+    {
+        if ( !_speaker.IsValid() || _speaker.Access == access ) return;
+        _speaker.RequestAccess( (int)access );
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    /// <summary>Opens on a radio or car radio (this machine only).</summary>
+    public static void Open( MediaSpeaker speaker ) => Current?.OpenOn( speaker, false );
+
+    /// <summary>From the hold-C context menu (MediaContextDock): docked on the left, closed with the menu.</summary>
+    public static void OpenDocked( MediaSpeaker speaker ) => Current?.OpenOn( speaker, true );
+
+    /// <summary>E on a radio: opens it, or closes it when it's already open.</summary>
+    public static void Toggle( MediaSpeaker speaker )
+    {
+        var panel = Current;
+        if ( panel is null || !speaker.IsValid() ) return;
+
+        if ( panel.IsOpen && panel._speaker == speaker )
+        {
+            // the panel's own E check may have run first this frame
+            if ( panel._sinceOpened > 0.25f ) panel.Close();
+            return;
+        }
+
+        panel.OpenOn( speaker, false );
+    }
+
+    /// <summary>
+    /// Opened from the hold-C context menu by hovering the radio (MediaContextDock): docked on the left, usable with the
+    /// mouse from afar, closed with the menu (2026-12-10, "Viewing and control").
+    /// </summary>
+    bool _docked;
+
+    Panel Body;
+
+    public bool IsDocked => IsOpen && _docked;
+
+    /// <summary>Whether the panel is open on this radio.</summary>
+    public bool IsShowing( MediaSpeaker speaker ) => IsOpen && _speaker == speaker;
+
+    /// <summary>The mouse is over the open panel (the dock doesn't switch devices under it).</summary>
+    public bool IsPointerOver => IsOpen && Body.IsValid() && Body.Box.Rect.IsInside( Mouse.Position );
+
+    void OpenOn( MediaSpeaker speaker, bool docked )
+    {
+        if ( !speaker.IsValid() ) return;
+        if ( !docked && _sinceClosed < 0.25f ) return;
+        if ( docked && IsOpen && !_docked ) return; // the E panel is up: leave it be
+
+        // one media panel at a time
+        if ( TvPanel.Current is { IsOpen: true } tv ) tv.Close();
+
+        _docked = docked;
+        _speaker = speaker;
+        _info = null;
+        _status = null;
+        _linkError = null;
+        ResetBrowse();
+        IsOpen = true;
+        _sinceOpened = 0;
+        _infoAccess = speaker.Access;
+        _infoPropertyOwner = speaker.PropertyOwnerSteamId;
+        speaker.RequestPanelInfo();
+        StateHasChanged();
+    }
+
+    public void Close()
+    {
+        if ( !IsOpen ) return;
+
+        IsOpen = false;
+        _speaker = null;
+        _info = null;
+        _docked = false;
+        _sinceClosed = 0;
+        ResetBrowse();
+        StateHasChanged();
+    }
+
+    /// <summary>The host's answer to <see cref="MediaSpeaker.RequestPanelInfo"/>.</summary>
+    public void OnInfo( GameObject speakerObject, MediaPanelInfo info )
+    {
+        if ( !IsOpen || !_speaker.IsValid() || _speaker.GameObject != speakerObject ) return;
+
+        _info = info;
+        if ( info.CanControl && info.AllowLinks && _results is null && !_loading )
+            StartBrowse( false );
+
+        StateHasChanged();
+    }
+
+    /// <summary>The host's answer to a change: shown under the link field (a link) or at the bottom.</summary>
+    public void OnReply( GameObject speakerObject, bool ok, bool aboutLink, string message )
+    {
+        if ( !IsOpen || !_speaker.IsValid() || _speaker.GameObject != speakerObject ) return;
+
+        // a browser pick the host accepted: tell the directory it was played (Radio Browser asks apps to), and keep
+        // it in this machine's recent stations for the car radio picker
+        if ( ok && !aboutLink && _picked is not null && _sincePicked < 5f )
+        {
+            _directory.ReportClick( _pickedUuid );
+            RecentStations.Add( _picked.Name, _picked.Url );
+        }
+        _pickedUuid = null;
+        _picked = null;
+
+        if ( aboutLink && !ok )
+        {
+            _linkError = message;
+            _status = null;
+        }
+        else
+        {
+            _status = message;
+            _statusOk = ok;
+            if ( aboutLink )
+            {
+                _linkError = null;
+                if ( LinkEntry is not null ) LinkEntry.Text = "";
+            }
+        }
+
+        StateHasChanged();
+    }
+
+    void TogglePower()
+    {
+        if ( !_speaker.IsValid() ) return;
+        _speaker.RequestPower( !Playing );
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    void PickStation( MediaStationView station )
+    {
+        if ( !_speaker.IsValid() ) return;
+        _speaker.RequestStation( station.Index );
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    void SetVolume( int step )
+    {
+        if ( !_speaker.IsValid() ) return;
+        _speaker.RequestVolume( step * 100 / VolumeSteps );
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    void PlayLink()
+    {
+        if ( !_speaker.IsValid() ) return;
+
+        // the same check the host runs (its blocklist aside), so most refusals show at once
+        var text = LinkEntry?.Text ?? "";
+        if ( !MediaPolicy.CheckLink( text, out _, out var reason ) )
+        {
+            _linkError = reason;
+            StateHasChanged();
+            return;
+        }
+
+        _linkError = null;
+        _speaker.RequestLink( text.Trim() );
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    void ResetBrowse()
+    {
+        _browseCancel?.Cancel();
+        _browseCancel = null;
+        _browseSerial++;
+        SearchEntry = null;
+        _searchText = "";
+        _searchPending = false;
+        _genre = null;
+        _results = null;
+        _page = 0;
+        _hasMore = false;
+        _loading = false;
+        _browseError = null;
+        _pickedUuid = null;
+        _picked = null;
+    }
+
+    void SubmitSearch()
+    {
+        _searchText = SearchEntry?.Text ?? "";
+        _searchPending = false;
+        StartBrowse( false );
+    }
+
+    void PickGenre( DirectoryGenre genre )
+    {
+        if ( _genre == genre && _results is not null ) return;
+        _genre = genre;
+        StartBrowse( false );
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    /// <summary>Searches the directory for the box's text and the genre: the first page, or the next one (more).</summary>
+    void StartBrowse( bool more )
+    {
+        if ( more && (_loading || !_hasMore || _results is null) ) return;
+        _ = BrowseAsync( more );
+    }
+
+    async Task BrowseAsync( bool more )
+    {
+        _browseCancel?.Cancel();
+        _browseCancel = new System.Threading.CancellationTokenSource();
+        var token = _browseCancel.Token;
+        var serial = ++_browseSerial;
+        var page = more ? _page + 1 : 0;
+
+        _loading = true;
+        _browseError = null;
+        if ( !more )
+        {
+            _results = null;
+            _hasMore = false;
+        }
+        StateHasChanged();
+
+        try
+        {
+            var found = await _directory.SearchAsync( _searchText, _genre, page, token );
+            if ( serial != _browseSerial ) return;
+
+            if ( more && _results is not null )
+            {
+                // a later page can repeat a station from an earlier one
+                foreach ( var station in found.Stations )
+                    if ( !_results.Any( x => string.Equals( x.Url, station.Url, StringComparison.OrdinalIgnoreCase ) ) )
+                        _results.Add( station );
+            }
+            else
+            {
+                _results = found.Stations;
+            }
+
+            _page = page;
+            _hasMore = found.HasMore;
+        }
+        catch ( OperationCanceledException ) when ( token.IsCancellationRequested )
+        {
+            // a newer search replaced this one, or the panel closed
+        }
+        catch ( Exception ex )
+        {
+            if ( serial != _browseSerial ) return;
+            Log.Warning( $"[Media] Station directory: {ex.Message}" );
+            _browseError = "Couldn't reach the station directory. Try again in a moment.";
+        }
+        finally
+        {
+            if ( serial == _browseSerial )
+            {
+                _loading = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    void PickDirectoryStation( DirectoryStation station )
+    {
+        if ( !_speaker.IsValid() ) return;
+
+        _pickedUuid = station.Uuid;
+        _picked = station;
+        _sincePicked = 0;
+        _speaker.RequestDirectoryStation( station.Url, station.Name );
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    static string MetaFor( DirectoryStation station )
+    {
+        var rate = station.Bitrate > 0 ? $"{station.Bitrate} kbps" : "";
+        if ( string.IsNullOrEmpty( station.Country ) ) return rate;
+        return string.IsNullOrEmpty( rate ) ? station.Country : $"{station.Country} · {rate}";
+    }
+
+    /// <summary>Searches once typing has paused (Enter searches at once).</summary>
+    void UpdateSearchBox()
+    {
+        if ( SearchEntry is null || !BrowseAllowed || !CanControl ) return;
+
+        var text = SearchEntry.Text ?? "";
+        if ( text != _searchText )
+        {
+            var changed = RadioDirectory.CleanQuery( text ) != RadioDirectory.CleanQuery( _searchText );
+            _searchText = text;
+            _sinceTyped = 0;
+            _searchPending |= changed;
+            return;
+        }
+
+        if ( _searchPending && _sinceTyped > SearchDelay )
+        {
+            _searchPending = false;
+            StartBrowse( false );
+        }
+    }
+
+    void ToggleMute()
+    {
+        if ( !_speaker.IsValid() ) return;
+
+        var id = _speaker.GameObject.Id;
+        if ( !MediaSpeaker.LocallyMuted.Remove( id ) )
+            MediaSpeaker.LocallyMuted.Add( id );
+
+        StateHasChanged();
+    }
+
+    protected override void OnEnabled()
+    {
+        base.OnEnabled();
+        Current = this;
+    }
+
+    protected override void OnDisabled()
+    {
+        base.OnDisabled();
+        if ( Current == this ) Current = null;
+    }
+
+    protected override void OnUpdate()
+    {
+        if ( !IsOpen ) return;
+
+        if ( Input.EscapePressed )
+        {
+            Input.EscapePressed = false;
+            Close();
+            return;
+        }
+
+        // docked: it goes with the context menu
+        if ( _docked && !InspectCursor.IsOpen )
+        {
+            Close();
+            return;
+        }
+
+        if ( !_docked && !Typing && Input.Pressed( "use" ) && _sinceOpened > 0.25f )
+        {
+            Close();
+            return;
+        }
+
+        var player = LocalPlayer;
+        var reach = _docked ? MediaContextDock.CloseDistance : CloseDistance;
+        if ( !_speaker.IsValid() || !player.IsValid() || player.Health <= 0 || player.IsDowned
+            || player.WorldPosition.Distance( _speaker.SoundPosition ) > reach )
+        {
+            Close();
+            return;
+        }
+
+        // the owner changed who may change it: ask the host again whether this player still may
+        if ( _speaker.Access != _infoAccess || _speaker.PropertyOwnerSteamId != _infoPropertyOwner )
+        {
+            _infoAccess = _speaker.Access;
+            _infoPropertyOwner = _speaker.PropertyOwnerSteamId;
+            _speaker.RequestPanelInfo();
+        }
+
+        UpdateSearchBox();
+    }
+
+    protected override int BuildHash()
+    {
+        if ( !IsOpen || !_speaker.IsValid() ) return HashCode.Combine( IsOpen );
+
+        var state = HashCode.Combine( _speaker.AmbientOpen, HashCode.Combine( _speaker.On, _speaker.Url, _speaker.Title, _speaker.Volume, _speaker.ChangedBy, _speaker.PlayId, _speaker.OwnerName, HashCode.Combine( _speaker.Access, _speaker.PutOnBy, _speaker.PropertyOwnerSteamId, _speaker.PropertyOwnerName, AmbientLevel ) ) );
+        var browse = HashCode.Combine( _browseSerial, _results?.Count ?? -1, _loading, _browseError, _genre, _hasMore );
+        return HashCode.Combine( IsOpen, state, _info, _status, _statusOk, _linkError, Muted, HashCode.Combine( CanControl, browse, _docked ) );
+    }
+}

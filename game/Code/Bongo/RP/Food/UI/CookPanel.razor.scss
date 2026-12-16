@@ -1,0 +1,1413 @@
+// bongo: the cook panel (docs/jobs-cook-and-shops.md). Same tokens as AtmPanel.razor.scss: Poppins, see-through
+// frosted glass, rounded corners. Sizes are at 1080p. The root stays transparent: a PanelComponent's root always paints.
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+$faint: rgba(236, 241, 248, 0.42);
+$line: rgba(255, 255, 255, 0.14);
+$cash: #6ff0b0;
+$hp: #ff6170;
+$gold: #ffd36b;
+$ink: #11141a;
+$tile: rgba(255, 255, 255, 0.05);
+$tile-line: rgba(255, 255, 255, 0.08);
+
+CookPanel {
+    position: absolute;
+    left: 0px;
+    top: 0px;
+    right: 0px;
+    bottom: 0px;
+    pointer-events: none;
+    font-family: Poppins;
+    color: $text;
+    justify-content: center;
+    align-items: center;
+
+    &.open {
+        pointer-events: all;
+    }
+
+    .cook {
+        width: 900px;
+        flex-direction: column;
+        gap: 12px;
+        padding: 18px 22px 16px 22px;
+        border-radius: 16px;
+        background-color: rgba(14, 18, 26, 0.8);
+        backdrop-filter: blur(30px);
+        border: 1px solid $line;
+        box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.28);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+        pointer-events: all;
+    }
+
+    .grow {
+        flex-grow: 1;
+    }
+
+    .head {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+
+        > i {
+            font-size: 26px;
+            color: $gold;
+        }
+
+        .titles {
+            flex-direction: column;
+
+            .title {
+                font-size: 21px;
+                font-weight: 600;
+            }
+
+            .sub {
+                font-size: 13px;
+                color: $dim;
+            }
+        }
+
+        .close {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+
+            i {
+                font-size: 20px;
+                color: $dim;
+            }
+
+            &:hover {
+                background-color: rgba(255, 255, 255, 0.1);
+            }
+        }
+    }
+
+    .section {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: $dim;
+        margin-top: 4px;
+    }
+
+    .none {
+        font-size: 13px;
+        color: $faint;
+        padding: 4px 2px;
+    }
+
+    // one line under a section saying what it is (the city orders)
+    .explain {
+        font-size: 12px;
+        color: $faint;
+        margin-top: -4px;
+    }
+
+    // ---- supplies: four tiles, each with an Order button ----
+
+    .supplies {
+        flex-direction: row;
+        gap: 8px;
+        margin-top: -6px;
+
+        .supply {
+            flex-grow: 1;
+            flex-basis: 0px;
+            flex-direction: row;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 8px 7px 12px;
+            border-radius: 12px;
+            background-color: $tile;
+            border: 1px solid $tile-line;
+
+            .text {
+                flex-direction: column;
+                flex-grow: 1;
+                flex-shrink: 1;
+                min-width: 0px;
+
+                .name {
+                    font-size: 14px;
+                    font-weight: 600;
+                }
+
+                .desc {
+                    font-size: 11.5px;
+                    color: $dim;
+                    white-space: nowrap;
+                }
+            }
+
+            .btn {
+                flex-shrink: 0;
+            }
+
+            // nothing in reach: the tile says so in red
+            &.out {
+                border: 1px solid rgba(255, 97, 112, 0.35);
+
+                .desc {
+                    color: $hp;
+                }
+            }
+        }
+    }
+
+    // ---- the menu ----
+
+    .menu {
+        flex-direction: row;
+        gap: 16px;
+
+        .col {
+            flex-grow: 1;
+            flex-basis: 0px;
+            flex-direction: column;
+            gap: 6px;
+        }
+    }
+
+    .dish {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 10px;
+        border-radius: 12px;
+        background-color: $tile;
+        border: 1px solid $tile-line;
+        cursor: pointer;
+
+        &:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+
+        &.off {
+            opacity: 0.5;
+            cursor: default;
+        }
+
+        .thumb {
+            width: 46px;
+            height: 46px;
+            flex-shrink: 0;
+            border-radius: 8px;
+            background-color: rgba(255, 255, 255, 0.04);
+            background-size: contain;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+
+        .text {
+            flex-direction: column;
+            flex-grow: 1;
+            flex-shrink: 1;
+            min-width: 0px;
+
+            .name {
+                font-size: 15px;
+                font-weight: 600;
+            }
+
+            .desc {
+                font-size: 12px;
+                color: $dim;
+            }
+        }
+
+        .price {
+            font-size: 14px;
+            font-weight: 600;
+            color: $cash;
+        }
+    }
+
+    .row {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        border-radius: 10px;
+        background-color: $tile;
+        border: 1px solid $tile-line;
+        font-size: 14px;
+
+        .name {
+            font-weight: 600;
+
+            &.perfect { color: $gold; }
+            &.burnt { color: $hp; }
+        }
+
+        .count, .time, .dishes {
+            color: $dim;
+            font-size: 13px;
+        }
+    }
+
+    .till {
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        margin-top: 6px;
+        padding: 8px 10px;
+        border-radius: 12px;
+        background-color: rgba(111, 240, 176, 0.08);
+        border: 1px solid rgba(111, 240, 176, 0.22);
+        font-size: 14px;
+
+        i {
+            font-size: 20px;
+            color: $cash;
+        }
+    }
+
+    .btn {
+        flex-shrink: 0;
+        justify-content: center;
+        align-items: center;
+        padding: 8px 16px;
+        border-radius: 8px;
+        background-color: white;
+        color: $ink;
+        font-size: 14px;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+        text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+
+        &:hover { background-color: #dfe4ec; }
+
+        &.small {
+            padding: 5px 12px;
+            font-size: 13px;
+        }
+
+        &.ghost {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: $text;
+
+            &:hover { background-color: rgba(255, 255, 255, 0.18); }
+        }
+
+        &.off {
+            opacity: 0.4;
+        }
+    }
+
+    // ---- the kitchen (docs/jobs-cook-and-shops.md, "Built: kitchen mini-game") ----
+    // The panel widens while cooking. Flat shapes on the glass; colours mean something: gold Perfect, green Good,
+    // red Miss, and the food's own colour going raw to browned to charred. Nothing moves unless it's cooking.
+
+    .cook.cooking {
+        width: 1060px;
+    }
+
+    .kitchen {
+        flex-direction: row;
+        gap: 14px;
+        height: 456px;
+    }
+
+    // the ticket: paper pinned on the left
+    .ticket {
+        width: 212px;
+        flex-shrink: 0;
+        flex-direction: column;
+        gap: 2px;
+        padding: 12px 14px;
+        border-radius: 4px 4px 10px 10px;
+        background-color: #f4efe2;
+        color: #2a2620;
+        text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+        overflow: hidden;
+
+        .tk-head {
+            flex-direction: row;
+            align-items: center;
+            padding-bottom: 6px;
+            margin-bottom: 4px;
+            border-bottom: 1px solid rgba(42, 38, 32, 0.18);
+
+            .tk-no {
+                font-size: 13px;
+                font-weight: 700;
+                color: #7a7262;
+            }
+
+            .tk-count {
+                font-size: 12px;
+                font-weight: 600;
+                color: #9a927f;
+            }
+        }
+
+        .tk-dish {
+            flex-direction: column;
+            gap: 1px;
+            margin-bottom: 8px;
+
+            &.done {
+                opacity: 0.55;
+            }
+        }
+
+        .tk-title {
+            font-size: 17px;
+            font-weight: 700;
+        }
+
+        .tk-sub {
+            margin-top: 3px;
+            font-size: 11px;
+            font-weight: 700;
+            color: #7a7262;
+        }
+
+        .tk-line {
+            flex-direction: row;
+            font-size: 12.5px;
+            color: #4a443a;
+
+            // the step takes what's left and wraps; the grade keeps its width ("Perfec / t" under a long step, 2026-12-14)
+            > label:first-child {
+                flex-grow: 1;
+                flex-shrink: 1;
+                width: 0px;
+            }
+
+            .grow {
+                display: none;
+            }
+
+            .res {
+                flex-shrink: 0;
+                white-space: nowrap;
+                margin-left: 6px;
+            }
+        }
+
+        .tk-top {
+            font-size: 13px;
+            padding-left: 4px;
+            color: #4a443a;
+
+            // the next layer to put on: bold; done right: struck through; done wrong: red
+            &.next { font-weight: 700; color: #2a2620; }
+            &.fin { margin-top: 2px; font-size: 12px; font-weight: 600; color: #7a7262; }
+            &.ok { color: #9a927f; text-decoration: line-through; }
+            &.bad { color: #c0392b; font-weight: 600; }
+        }
+
+        .res {
+            font-weight: 700;
+            font-size: 12px;
+
+            &.perfect { color: #b8860b; }
+            &.good { color: #2f8a4f; }
+            &.miss { color: #c0392b; }
+        }
+    }
+
+    // the line: hot stations on top, the build board below
+    .line {
+        flex-grow: 1;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .hot {
+        flex-direction: row;
+        gap: 10px;
+        height: 214px;
+        flex-shrink: 0;
+
+        &.alone {
+            height: 100%;
+        }
+    }
+
+    .station {
+        flex-direction: column;
+        gap: 7px;
+        padding: 9px 11px 10px 11px;
+        border-radius: 12px;
+        background-color: $tile;
+        border: 1px solid $tile-line;
+
+        .st-head {
+            flex-direction: row;
+            align-items: center;
+            gap: 8px;
+            min-height: 22px;
+
+            .st-name {
+                font-size: 14px;
+                font-weight: 600;
+            }
+
+            .st-hint {
+                font-size: 11.5px;
+                color: $faint;
+            }
+        }
+    }
+
+    // a doneness meter: green Good, gold Perfect in the middle, a white needle; 0 to 1.5 across
+    .meter {
+        position: relative;
+        width: 64px;
+        height: 6px;
+        border-radius: 3px;
+        background-color: rgba(0, 0, 0, 0.5);
+
+        .good {
+            position: absolute;
+            top: 0px;
+            bottom: 0px;
+            left: 50%;
+            width: 33.3%;
+            background-color: rgba(111, 240, 176, 0.4);
+        }
+
+        .perfect {
+            position: absolute;
+            top: 0px;
+            bottom: 0px;
+            left: 58.7%;
+            width: 16%;
+            background-color: rgba(255, 211, 107, 0.85);
+        }
+
+        .needle {
+            position: absolute;
+            top: -3px;
+            width: 3px;
+            height: 12px;
+            margin-left: -1px;
+            border-radius: 1px;
+            background-color: white;
+        }
+    }
+
+    .state {
+        font-size: 11px;
+        color: $dim;
+        white-space: nowrap;
+
+        &.dim { color: $faint; }
+    }
+
+    // a grade word over what was just flipped or poured
+    .flash {
+        position: absolute;
+        top: 2px;
+        left: 0px;
+        right: 0px;
+        justify-content: center;
+        text-align: center;
+        font-size: 12px;
+        font-weight: 700;
+
+        &.perfect { color: $gold; }
+        &.good { color: $cash; }
+        &.miss { color: $hp; }
+    }
+
+    // ---- grill: a dark plate with four slots ----
+
+    .grill {
+        flex-grow: 1.5;
+        flex-basis: 0px;
+
+        .plate {
+            position: relative;
+            flex-direction: row;
+            gap: 6px;
+            height: 122px;
+            padding: 6px;
+            border-radius: 10px;
+            background-color: #24282f;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+
+            .bar {
+                position: absolute;
+                left: 6px;
+                right: 6px;
+                height: 3px;
+                background-color: rgba(0, 0, 0, 0.4);
+
+                &.b1 { top: 24px; }
+                &.b2 { top: 48px; }
+                &.b3 { top: 72px; }
+                &.b4 { top: 96px; }
+            }
+        }
+
+        .slot {
+            position: relative;
+            flex-grow: 1;
+            flex-basis: 0px;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 5px;
+            padding-bottom: 6px;
+            border-radius: 8px;
+            cursor: pointer;
+
+            &.empty {
+                border: 1px solid rgba(255, 255, 255, 0.07);
+            }
+
+            &:hover {
+                background-color: rgba(255, 255, 255, 0.06);
+            }
+        }
+    }
+
+    // what's on the heat, drawn flat
+    .food {
+        flex-shrink: 0;
+
+        &.patty { width: 54px; height: 54px; border-radius: 27px; }
+
+        // char lines across the cooked side, slanted, clipped to the food's shape
+        overflow: hidden;
+        position: relative;
+
+        .marks {
+            position: absolute;
+            left: 0px;
+            top: 0px;
+            right: 0px;
+            bottom: 0px;
+            pointer-events: none;
+
+            .mk {
+                position: absolute;
+                width: 140%;
+                height: 4px;
+                left: -20%;
+                border-radius: 2px;
+                background-color: rgba(30, 14, 6, 0.75);
+                transform: rotate( -28deg );
+            }
+
+            .m1 { top: 25%; }
+            .m2 { top: 48%; }
+            .m3 { top: 71%; }
+        }
+
+        &.sausage .marks .mk {
+            width: 3px;
+            height: 150%;
+            top: -25%;
+            left: auto;
+            transform: rotate( 30deg );
+        }
+
+        &.sausage .marks .m1 { left: 28%; }
+        &.sausage .marks .m2 { left: 50%; }
+        &.sausage .marks .m3 { left: 72%; }
+        &.sausage { width: 72px; height: 20px; border-radius: 10px; margin-bottom: 17px; margin-top: 17px; }
+        &.beef { width: 60px; height: 40px; border-radius: 16px; margin-bottom: 7px; margin-top: 7px; }
+        &.bun { width: 58px; height: 30px; border-radius: 29px 29px 6px 6px; margin-bottom: 12px; margin-top: 12px; }
+    }
+
+    // the tray under a station: what's waiting to go on, and what's ready
+    .tray {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 5px;
+        min-height: 26px;
+
+        .chip {
+            flex-direction: row;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 8px 3px 4px;
+            border-radius: 7px;
+            background-color: rgba(255, 255, 255, 0.1);
+            cursor: pointer;
+
+            &:hover { background-color: rgba(255, 255, 255, 0.18); }
+
+            // plated, waiting for the board: quieter, no click
+            &.ready {
+                background-color: rgba(255, 255, 255, 0.04);
+                cursor: default;
+            }
+
+            // a sausage ready for its bun: grab it
+            &.grab {
+                background-color: rgba(255, 211, 107, 0.16);
+                border: 1px solid rgba(255, 211, 107, 0.7);
+                cursor: pointer;
+
+                &:hover { background-color: rgba(255, 211, 107, 0.26); }
+            }
+
+            .swatch {
+                width: 16px;
+                height: 16px;
+                border-radius: 5px;
+            }
+
+            .c-name {
+                font-size: 12px;
+                font-weight: 600;
+            }
+
+            .c-for {
+                font-size: 11px;
+                color: $faint;
+
+                &.perfect { color: $gold; font-weight: 600; }
+                &.good { color: $cash; font-weight: 600; }
+                &.miss { color: $hp; font-weight: 600; }
+            }
+        }
+    }
+
+    // ---- fryer: two baskets over the oil ----
+
+    .fryer {
+        flex-grow: 1;
+        flex-basis: 0px;
+
+        .vat {
+            flex-direction: row;
+            gap: 8px;
+            height: 122px;
+        }
+
+        .basket-col {
+            flex-grow: 1;
+            flex-basis: 0px;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+            border-radius: 8px;
+
+            &:hover { background-color: rgba(255, 255, 255, 0.05); }
+        }
+
+        .well {
+            position: relative;
+            width: 84px;
+            height: 92px;
+            border-radius: 6px 6px 10px 10px;
+            background-color: #2a2e35;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+
+            .oil {
+                position: absolute;
+                left: 0px;
+                right: 0px;
+                bottom: 0px;
+                height: 46px;
+                background-color: rgba(214, 150, 40, 0.42);
+                border-top: 2px solid rgba(255, 200, 90, 0.55);
+
+                &.hot {
+                    background-color: rgba(230, 160, 40, 0.58);
+                    border-top: 2px solid rgba(255, 220, 120, 0.85);
+                }
+            }
+
+            .basket {
+                position: absolute;
+                left: 10px;
+                right: 10px;
+                height: 38px;
+                border-radius: 4px;
+                border: 2px solid rgba(205, 212, 224, 0.75);
+                background-color: rgba(0, 0, 0, 0.18);
+                justify-content: center;
+                align-items: center;
+
+                &.up { top: 6px; }
+                &.down { top: 44px; }
+            }
+        }
+
+        .load {
+            &.fries {
+                flex-direction: row;
+                align-items: flex-end;
+                gap: 3px;
+                height: 30px;
+
+                .stick {
+                    width: 6px;
+                    height: 26px;
+                    border-radius: 2px;
+                }
+            }
+
+            &.shell {
+                width: 50px;
+                height: 26px;
+                border-radius: 25px 25px 4px 4px;
+            }
+        }
+    }
+
+    // ---- drinks: a fountain, a cup, a line ----
+
+    .drinks {
+        width: 196px;
+        flex-shrink: 0;
+        align-items: center;
+
+        .st-head { align-self: stretch; }
+
+        // the fountain, and the three cup sizes stacked beside it
+        .pour-row {
+            flex-direction: row;
+            align-items: flex-end;
+            gap: 12px;
+        }
+
+        .fountain {
+            position: relative;
+            width: 100px;
+            height: 116px;
+
+            .tower {
+                position: absolute;
+                top: 0px;
+                left: 12px;
+                width: 76px;
+                height: 24px;
+                border-radius: 6px;
+                background-color: #3a404a;
+                border: 1px solid rgba(255, 255, 255, 0.12);
+            }
+
+            .nozzle {
+                position: absolute;
+                top: 24px;
+                left: 44px;
+                width: 12px;
+                height: 10px;
+                border-radius: 0px 0px 3px 3px;
+                background-color: #5a616c;
+            }
+
+            .stream {
+                position: absolute;
+                top: 34px;
+                left: 48px;
+                width: 4px;
+                background-color: rgb(92, 46, 28);
+            }
+
+            .cup {
+                position: absolute;
+                bottom: 0px;
+                border-radius: 2px 2px 8px 8px;
+                background-color: rgba(255, 255, 255, 0.1);
+                border: 2px solid rgba(255, 255, 255, 0.55);
+                overflow: hidden;
+
+                .liquid {
+                    position: absolute;
+                    left: 0px;
+                    right: 0px;
+                    bottom: 0px;
+                    background-color: rgb(92, 46, 28);
+
+                    &.spilled { background-color: rgb(140, 60, 40); }
+
+                    .foam {
+                        position: absolute;
+                        left: 0px;
+                        right: 0px;
+                        top: 0px;
+                        height: 3px;
+                        background-color: rgb(233, 220, 203);
+                    }
+                }
+
+                // the line to pour to (80% up the cup)
+                .fill-line {
+                    position: absolute;
+                    left: 0px;
+                    right: 0px;
+                    bottom: 80%;
+                    height: 2px;
+                    background-color: rgba(255, 211, 107, 0.95);
+                }
+            }
+
+            .flash {
+                top: 5px; // on the machine, above the cup
+                left: 0px;
+                right: 0px;
+                text-align: center;
+                justify-content: center;
+            }
+        }
+
+        .cups {
+            flex-direction: column;
+            gap: 5px;
+
+            .btn {
+                min-width: 34px;
+
+                &.picked {
+                    background-color: white;
+                    color: $ink;
+                }
+            }
+        }
+
+        .pour {
+            align-self: stretch;
+        }
+    }
+
+    // ---- the build board ----
+
+    .board {
+        flex-grow: 1;
+        min-height: 0px;
+
+        .tab {
+            padding: 2px 10px;
+            border-radius: 7px;
+            font-size: 12px;
+            font-weight: 600;
+            color: $dim;
+            cursor: pointer;
+
+            &:hover { background-color: rgba(255, 255, 255, 0.08); }
+
+            // the dish on the board: by contrast, no side bar
+            &.now {
+                background-color: rgba(255, 255, 255, 0.92);
+                color: $ink;
+                text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+            }
+
+            &.done { text-decoration: line-through; }
+        }
+    }
+
+    .board-body {
+        flex-direction: row;
+        gap: 12px;
+        flex-grow: 1;
+        min-height: 0px;
+    }
+
+    // a blue-grey plastic cutting board; the stack builds up from the plate. Not wood: the toasted bun was the
+    // board's own colour (2026-12-13: "the bun is the same colour as the background")
+    .wood {
+        position: relative;
+        width: 220px;
+        flex-shrink: 0;
+        border-radius: 10px;
+        background-color: rgba(168, 190, 210, 0.95);
+        border: 2px solid rgba(255, 255, 255, 0.35);
+        justify-content: center;
+        align-items: flex-end;
+        padding-bottom: 12px;
+
+        .stack {
+            flex-direction: column;
+            align-items: center;
+            gap: 1px;
+        }
+
+        .layer {
+            border-radius: 4px;
+            flex-shrink: 0;
+            border: 1px solid rgba(30, 24, 18, 0.28);
+
+            &.base {
+                width: 140px;
+                height: 16px;
+                border-radius: 4px 4px 10px 10px;
+            }
+
+            &.top {
+                position: relative;
+                width: 136px;
+                height: 26px;
+                border-radius: 34px 34px 6px 6px;
+
+                // sesame seeds
+                .seed {
+                    position: absolute;
+                    width: 6px;
+                    height: 3px;
+                    border-radius: 2px;
+                    background-color: rgb(250, 240, 214);
+                    border: 0px solid rgba(0, 0, 0, 0);
+
+                    &.s1 { left: 34px; top: 7px; }
+                    &.s2 { left: 58px; top: 4px; }
+                    &.s3 { left: 82px; top: 6px; }
+                    &.s4 { left: 102px; top: 11px; }
+                }
+            }
+
+            // a squeezed sauce: sixteen strips across the bun, solid where it went on
+            &.sauce {
+                width: 140px;
+                height: 7px;
+                flex-direction: row;
+                border: 0px solid rgba(0, 0, 0, 0);
+                border-radius: 3px;
+
+                .seg {
+                    flex-grow: 1;
+                    height: 100%;
+                }
+
+                &.wrong {
+                    border: 2px solid rgba(255, 70, 85, 0.95);
+                }
+            }
+
+            // nothing to build on yet: an outline that says what's coming
+            &.ghost {
+                width: 140px;
+                height: 16px;
+                border-radius: 4px 4px 10px 10px;
+                border: 1px solid rgba(30, 40, 56, 0.55);
+                justify-content: center;
+                align-items: center;
+
+                label {
+                    font-size: 10px;
+                    color: rgba(30, 40, 56, 0.8);
+                    text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+                }
+            }
+
+            &.wrong {
+                border: 2px solid rgba(255, 70, 85, 0.95);
+            }
+        }
+
+        .built {
+            position: absolute;
+            top: 8px;
+            right: 10px;
+            font-size: 14px;
+            font-weight: 700;
+            text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.5);
+
+            &.perfect { color: $gold; }
+            &.good { color: $cash; }
+            &.miss { color: $hp; }
+        }
+    }
+
+    // ---- the counter (hot dog, fries): the food big in the middle, condiments drawn on where they land ----
+
+    .wood.counter {
+        align-items: center;
+        padding-bottom: 0px;
+
+        .citem {
+            position: relative;
+            flex-shrink: 0;
+            cursor: pointer;
+
+            &.dog {
+                width: 190px;
+                height: 56px;
+                justify-content: center;
+                align-items: center;
+            }
+
+            &.fries {
+                width: 120px;
+                height: 132px;
+                flex-direction: column;
+                justify-content: flex-end;
+                align-items: center;
+            }
+        }
+
+        .dog-bun {
+            position: absolute;
+            left: 4px;
+            right: 4px;
+            top: 12px;
+            bottom: 4px;
+            border-radius: 22px;
+            border: 1px solid rgba(30, 24, 18, 0.3);
+        }
+
+        .dog-sausage {
+            overflow: hidden;
+            position: relative;
+
+            .marks {
+                position: absolute;
+                left: 0px;
+                top: 0px;
+                right: 0px;
+                bottom: 0px;
+                pointer-events: none;
+
+                // short slanted dashes along the sausage, as a grill leaves them (long diagonal bars across a thin
+                // sausage looked "questionable", 2026-12-14)
+                .mk {
+                    position: absolute;
+                    width: 3px;
+                    height: 150%;
+                    top: -25%;
+                    border-radius: 2px;
+                    background-color: rgba(30, 14, 6, 0.7);
+                    transform: rotate( 30deg );
+                }
+
+                .m1 { left: 28%; }
+                .m2 { left: 50%; }
+                .m3 { left: 72%; }
+            }
+
+            position: absolute;
+            left: 0px;
+            right: 0px;
+            top: 16px;
+            height: 20px;
+            border-radius: 10px;
+            border: 1px solid rgba(30, 24, 18, 0.35);
+        }
+
+        .dog-hint {
+            font-size: 11px;
+            color: rgba(40, 30, 20, 0.75);
+            text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+            margin-top: 8px;
+        }
+
+        .fry-top {
+            flex-direction: row;
+            align-items: flex-end;
+            gap: 2px;
+            margin-bottom: -6px;
+
+            .stick {
+                width: 8px;
+                border-radius: 2px;
+                border: 1px solid rgba(30, 24, 18, 0.25);
+
+                &.s0 { height: 42px; }
+                &.s1 { height: 52px; }
+                &.s2 { height: 36px; }
+            }
+        }
+
+        .fry-box {
+            width: 104px;
+            height: 76px;
+            border-radius: 4px 4px 14px 14px;
+            border: 1px solid rgba(30, 24, 18, 0.35);
+            justify-content: center;
+            align-items: center;
+
+            label {
+                font-size: 11px;
+                font-weight: 600;
+                color: rgba(255, 255, 255, 0.85);
+            }
+        }
+
+        .dot {
+            position: absolute;
+            pointer-events: none;
+        }
+    }
+
+    .bins {
+        flex-grow: 1;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-content: flex-start;
+        gap: 6px;
+
+        .bin {
+            width: 104px;
+            height: 52px;
+            flex-direction: column;
+            gap: 2px;
+            padding: 6px 8px;
+            border-radius: 9px;
+            background-color: rgba(255, 255, 255, 0.07);
+            border: 1px solid $tile-line;
+            cursor: pointer;
+
+            &:hover { background-color: rgba(255, 255, 255, 0.15); }
+
+            &.off {
+                opacity: 0.4;
+                cursor: default;
+            }
+
+            // a condiment you grab and drag: a little outline says it's held, not clicked
+            &.tool {
+                border: 1px solid rgba(255, 255, 255, 0.28);
+            }
+
+            &.inhand {
+                opacity: 0.35;
+            }
+
+            // the finishing touch (top bun, wrap, serve): what ends the build
+            &.finish {
+                border: 1px solid rgba(255, 211, 107, 0.6);
+                background-color: rgba(255, 211, 107, 0.1);
+
+                &:hover { background-color: rgba(255, 211, 107, 0.2); }
+            }
+
+            .swatch {
+                height: 7px;
+                border-radius: 3px;
+            }
+
+            .b-name {
+                font-size: 12.5px;
+                font-weight: 600;
+            }
+
+            .b-state {
+                font-size: 10.5px;
+                color: $faint;
+                white-space: nowrap;
+                overflow: hidden;
+            }
+        }
+    }
+
+    // a layer you can click to lift out: a hint of a hand and a lighter edge on hover
+    .layer.removable {
+        cursor: pointer;
+
+        &:hover {
+            border: 1px solid rgba(255, 255, 255, 0.85);
+        }
+    }
+
+    .board-foot {
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+
+        .grow { flex-grow: 1; }
+
+        .undo-hint {
+            flex-shrink: 0;
+            font-size: 11.5px;
+            color: $faint;
+        }
+
+        // take the top layer back off (also right click on the board)
+        .undo {
+            flex-shrink: 0;
+            padding: 5px 10px;
+            border-radius: 7px;
+            background-color: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+
+            &:hover { background-color: rgba(255, 255, 255, 0.2); }
+        }
+
+        .why {
+            font-size: 12px;
+            color: $dim;
+        }
+    }
+
+    // ---- the grades at the end ----
+
+    .results {
+        flex-grow: 1;
+        flex-direction: column;
+        gap: 12px;
+        padding: 14px 16px;
+        border-radius: 12px;
+        background-color: $tile;
+        border: 1px solid $tile-line;
+
+        .r-title {
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .r-dishes {
+            flex-direction: row;
+            gap: 10px;
+            flex-grow: 1;
+            align-items: flex-start;
+        }
+
+        .r-dish {
+            flex-grow: 1;
+            flex-basis: 0px;
+            flex-direction: column;
+            gap: 3px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background-color: rgba(255, 255, 255, 0.05);
+
+            .r-name {
+                font-size: 17px;
+                font-weight: 700;
+                margin-bottom: 4px;
+
+                &.perfect { color: $gold; }
+                &.burnt { color: $hp; }
+            }
+
+            .r-row {
+                flex-direction: row;
+                font-size: 13px;
+                color: $dim;
+            }
+
+            .res {
+                font-weight: 700;
+
+                &.perfect { color: $gold; }
+                &.good { color: $cash; }
+                &.miss { color: $hp; }
+            }
+
+            .r-note {
+                margin-top: 6px;
+                font-size: 11.5px;
+                color: $faint;
+            }
+        }
+
+        .r-foot {
+            flex-direction: row;
+            align-items: center;
+            gap: 8px;
+
+            .r-hint {
+                font-size: 12px;
+                color: $faint;
+            }
+        }
+    }
+
+    // ---- what's in your hand, following the mouse (placed from code; nozzle or middle at the cursor) ----
+
+    .hand {
+        position: absolute;
+        pointer-events: none;
+        flex-direction: column;
+        align-items: center;
+        text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+
+        // a squeeze bottle, upside down: body, cap, nozzle at the bottom
+        &.bottle {
+            width: 24px;
+            height: 70px;
+
+            .h-body { width: 24px; height: 50px; border-radius: 9px 9px 6px 6px; border: 1px solid rgba(0, 0, 0, 0.35); }
+            .h-cap { width: 16px; height: 9px; background-color: rgb(240, 240, 236); border-radius: 2px; }
+            .h-tip { width: 6px; height: 11px; background-color: rgb(240, 240, 236); border-radius: 0px 0px 3px 3px; }
+        }
+
+        &.shaker {
+            width: 24px;
+            height: 44px;
+
+            .h-body { width: 22px; height: 30px; border-radius: 6px 6px 2px 2px; background-color: rgba(236, 241, 248, 0.85); border: 1px solid rgba(0, 0, 0, 0.3); }
+            .h-cap { width: 24px; height: 14px; border-radius: 2px 2px 8px 8px; background-color: rgb(170, 176, 186); border: 1px solid rgba(0, 0, 0, 0.3); }
+        }
+
+        &.spoon {
+            width: 30px;
+            height: 46px;
+
+            .h-handle { width: 5px; height: 30px; border-radius: 2px; background-color: rgb(200, 206, 214); }
+            .h-bowl { width: 30px; height: 16px; border-radius: 4px 4px 15px 15px; border: 2px solid rgb(200, 206, 214); }
+        }
+
+        &.sausage {
+            width: 96px;
+            height: 20px;
+
+            .h-sausage { width: 96px; height: 20px; border-radius: 10px; border: 1px solid rgba(30, 24, 18, 0.35); }
+        }
+
+        &.finish {
+            width: 120px;
+            height: 30px;
+
+            .h-finish {
+                width: 120px;
+                height: 30px;
+                border-radius: 30px 30px 6px 6px;
+                border: 1px solid rgba(30, 24, 18, 0.35);
+                justify-content: center;
+                align-items: center;
+
+                label { font-size: 11px; font-weight: 700; color: rgba(40, 30, 20, 0.8); }
+            }
+        }
+    }
+
+    .foot {
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+        font-size: 12.5px;
+        color: $dim;
+
+        .key {
+            min-width: 22px;
+            height: 22px;
+            padding: 0px 6px;
+            border-radius: 6px;
+            background-color: rgba(255, 255, 255, 0.92);
+            color: #12151b;
+            font-size: 12px;
+            font-weight: 700;
+            justify-content: center;
+            align-items: center;
+            text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+
+        // the note wraps in the spare width; the keys and "to close" keep their size (2026-12-10: the Esc key
+        // and the pockets key were squeezed when the note wrapped)
+        .note {
+            flex-grow: 1;
+            flex-shrink: 1;
+            min-width: 0px;
+        }
+
+        .to-close {
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+
+    }
+}

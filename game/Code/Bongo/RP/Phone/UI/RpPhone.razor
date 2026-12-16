@@ -1,0 +1,1062 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: the phone, first slice (docs/inventory-and-phone.md, "Built: phone, first slice"; the look is
+    docs/mockups/phone.html, Civic v2). Bottom right, 360 by 690, where the ammo box hides. The Phone key (Up arrow,
+    2026-12-09: "like GTA") takes it out and puts it away; Up while it rings answers; the PhoneAway key (Down
+    arrow, 2026-12-10) puts it away. It slides up from the bottom edge when it comes out and back down when it
+    goes away ("you're pulling out your phone, you're pulling it up"). While it's up the cursor is free (mouse look
+    pauses) and you can still walk; Backspace goes back, Esc puts it away.
+
+    Apps: Phone (keypad, recent calls, contacts, share your number), Messages, 911, Cars, City (laws). No banking:
+    deposits and withdrawals stay at ATMs and the teller. E on a payphone opens the same component in payphone
+    mode: a keypad, $5 a call, 911 free, and the call itself. While the phone is away, an incoming call or a text
+    shows as one toast above the ammo box. The root stays transparent (a PanelComponent's root always paints).
+*@
+
+<root>
+    @if ( ToastVisible )
+    {
+        <div class="toast glass">
+            <div class="av">@ToastInitials</div>
+            <div class="tx">
+                <label class="b">@ToastTitle</label>
+                <label class="s">@ToastText</label>
+            </div>
+            @if ( IncomingAway )
+            {
+                <div class="k">
+                    <div class="key"><i>arrow_upward</i></div>
+                    <label>answer</label>
+                </div>
+            }
+        </div>
+    }
+
+    @if ( Data.IsValid() && (IsOpen && !PayphoneMode || SlidingAway) )
+    {
+        <div class="phone glass @(Bongo.Vehicles.VehicleHud.IsShowing || Bongo.Vehicles.FuelPumpHud.IsShowing ? "driving" : "") @(SlidingAway ? "away" : "")">
+            <div class="scr">
+                <div class="status">
+                    <label>@Clock</label>
+                    <label>@(string.IsNullOrEmpty( Data.PhoneNumber ) ? "No number" : Data.PhoneNumber)</label>
+                </div>
+
+                @if ( Data.PhoneCall != PhoneCallState.None && Data.PhoneCallBooth < 0 && Screen != "call" )
+                {
+                    <div class="oncall" @onclick="@(() => Go( "call" ))">
+                        <i>call</i>
+                        <label>@CallBarText</label>
+                    </div>
+                }
+
+                @if ( Screen == "home" )
+                {
+                    <div class="app">
+                        <label class="big-time">@Clock</label>
+                        <label class="big-date">Rockford</label>
+
+                        <div class="al" @onclick="@(() => OpenPhoneApp( Data.PhoneMissedCalls > 0 ? "recent" : "keypad" ))">
+                            <div class="ai"><i>call</i></div>
+                            <div class="tx"><label class="b">Phone</label><label class="s">@PhoneLine</label></div>
+                            @if ( Data.PhoneMissedCalls > 0 ) { <label class="n hot">@Data.PhoneMissedCalls</label> }
+                        </div>
+                        <div class="al" @onclick="@(() => Go( "messages" ))">
+                            <div class="ai"><i>chat_bubble</i></div>
+                            <div class="tx"><label class="b">Messages</label><label class="s">@MessagesLine</label></div>
+                            @if ( Data.PhoneUnread > 0 ) { <label class="n">@Data.PhoneUnread</label> }
+                        </div>
+                        <div class="al" @onclick="@(() => Go( "911" ))">
+                            <div class="ai em"><i>local_police</i></div>
+                            <div class="tx"><label class="b">911</label><label class="s">@RespondersLine</label></div>
+                        </div>
+                        <div class="al" @onclick="@(() => Go( "cars" ))">
+                            <div class="ai"><i>directions_car</i></div>
+                            <div class="tx"><label class="b">Cars</label><label class="s">@CarsLine</label></div>
+                        </div>
+                        <div class="al" @onclick="@(() => Go( "city" ))">
+                            <div class="ai"><i>account_balance</i></div>
+                            <div class="tx"><label class="b">City</label><label class="s">@CityLine</label></div>
+                        </div>
+
+                        <div class="grow"></div>
+                        <div class="hints">
+                            <div class="hint"><div class="key"><i>arrow_downward</i></div><label>put away</label></div>
+                            <div class="hint"><label class="key">Esc</label><label>close</label></div>
+                        </div>
+                    </div>
+                }
+                else if ( Screen == "phone" )
+                {
+                    <div class="app">
+                        <div class="ahead">
+                            <i class="back" @onclick="@Back">arrow_back</i>
+                            <label class="h3">@(PhoneTab == "keypad" ? "Keypad" : PhoneTab == "recent" ? "Recent" : "Contacts")</label>
+                            <div class="grow"></div>
+                            @if ( PhoneTab == "contacts" ) { <label class="r">@Data.OwnPhoneContacts.Count</label> }
+                        </div>
+
+                        @if ( PhoneTab == "keypad" )
+                        {
+                            <TextEntry @ref="DialEntry" class="dial" Placeholder="555-0000" MaxLength="@(12)" onsubmit="@DialFromKeypad" />
+                            <div class="pad">
+                                @foreach ( var key in PadKeys )
+                                {
+                                    <div class="padkey" @onclick="@(() => PressKey( DialEntry, key ))">@PadLabel( key )</div>
+                                }
+                            </div>
+                            <div class="acts">
+                                <div class="btn" @onclick="@DialFromKeypad"><i>call</i><label>Call</label></div>
+                                <div class="btn ghost" @onclick="@TextFromKeypad"><i>chat_bubble</i><label>Text</label></div>
+                                <div class="btn ghost" @onclick="@SaveFromKeypad"><i>person_add</i><label>Save</label></div>
+                            </div>
+                        }
+                        else if ( PhoneTab == "recent" )
+                        {
+                            <div class="list">
+                                @if ( Data.PhoneRecents.Count == 0 )
+                                {
+                                    <label class="note">No calls yet. Your call list is kept until you leave the server.</label>
+                                }
+                                @foreach ( var recent in Data.PhoneRecents.Take( 12 ) )
+                                {
+                                    <div class="ct @(recent.Kind == PhoneRecentKind.Missed ? "missed" : "")" @onclick="@(() => Dial( recent.Number ))">
+                                        <div class="av @(recent.IsPayphone ? "pp" : "")">@AvatarOf( recent.Number, recent.IsPayphone )</div>
+                                        <div class="tx">
+                                            <label class="b">@Data.PhoneLabel( recent.Number, recent.IsPayphone )</label>
+                                            <label class="s">@RecentKindText( recent.Kind ) · @recent.Number</label>
+                                        </div>
+                                        <label class="when">@recent.Clock</label>
+                                    </div>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            @if ( ShareTarget.IsValid() )
+                            {
+                                <div class="share">
+                                    <label class="grow">Looking at <span class="b">@ShareTarget.DisplayName</span></label>
+                                    <div class="btn small" @onclick="@ShareNumber"><label>Share my number</label></div>
+                                </div>
+                            }
+                            <div class="list">
+                                <div class="ct" @onclick="@(() => EditContact( null, "" ))">
+                                    <div class="av"><i>person_add</i></div>
+                                    <div class="tx"><label class="b">Add a contact</label></div>
+                                </div>
+                                <label class="lbl">Services</label>
+                                <div class="ct" @onclick="@(() => Go( "911" ))">
+                                    <div class="av pp em"><i>local_police</i></div>
+                                    <div class="tx"><label class="b">Emergency (911)</label><label class="s">Police and medics</label></div>
+                                </div>
+                                @if ( Data.OwnPhoneContacts.Count > 0 ) { <label class="lbl">Contacts</label> }
+                                @foreach ( var contact in Data.OwnPhoneContacts )
+                                {
+                                    <div class="ct">
+                                        <div class="av" @onclick="@(() => EditContact( contact.Number, contact.Name ))">@PhoneNumbers.Initials( contact.Name )</div>
+                                        <div class="tx" @onclick="@(() => EditContact( contact.Number, contact.Name ))">
+                                            <label class="b">@contact.Name</label>
+                                            <label class="s">@contact.Number</label>
+                                        </div>
+                                        <div class="round" @onclick="@(() => OpenThread( contact.Number ))"><i>chat_bubble</i></div>
+                                        <div class="round" @onclick="@(() => Dial( contact.Number ))"><i>call</i></div>
+                                    </div>
+                                }
+                            </div>
+                        }
+
+                        <div class="grow"></div>
+                        <div class="tabs3">
+                            <div class="tab @(PhoneTab == "keypad" ? "on" : "")" @onclick="@(() => OpenPhoneApp( "keypad" ))"><i>dialpad</i><label>Keypad</label></div>
+                            <div class="tab @(PhoneTab == "recent" ? "on" : "")" @onclick="@(() => OpenPhoneApp( "recent" ))"><i>schedule</i><label>Recent</label></div>
+                            <div class="tab @(PhoneTab == "contacts" ? "on" : "")" @onclick="@(() => OpenPhoneApp( "contacts" ))"><i>people</i><label>Contacts</label></div>
+                        </div>
+                    </div>
+                }
+                else if ( Screen == "contact" )
+                {
+                    <div class="app">
+                        <div class="ahead">
+                            <i class="back" @onclick="@Back">arrow_back</i>
+                            <label class="h3">@(EditingNumber is null ? "New contact" : "Contact")</label>
+                        </div>
+                        <label class="lbl">Name</label>
+                        <TextEntry @ref="ContactNameEntry" class="field" Placeholder="Name" MaxLength="@(PhoneSystem.MaxContactNameLength)" />
+                        <label class="lbl">Number</label>
+                        <TextEntry @ref="ContactNumberEntry" class="field" Placeholder="555-0000" MaxLength="@(12)" onsubmit="@SaveContact" />
+                        <div class="acts">
+                            <div class="btn" @onclick="@SaveContact"><label>Save</label></div>
+                            @if ( EditingNumber is not null )
+                            {
+                                <div class="btn ghost" @onclick="@(() => OpenThread( EditingNumber ))"><label>Text</label></div>
+                                <div class="btn no" @onclick="@DeleteContact"><label>Delete</label></div>
+                            }
+                        </div>
+                        <div class="grow"></div>
+                        <div class="hints"><div class="hint"><label class="key">Backspace</label><label>back</label></div></div>
+                    </div>
+                }
+                else if ( Screen == "messages" )
+                {
+                    <div class="app">
+                        <div class="ahead">
+                            <i class="back" @onclick="@Back">arrow_back</i>
+                            <label class="h3">Messages</label>
+                        </div>
+                        <div class="newmsg">
+                            <TextEntry @ref="NewNumberEntry" class="field grow" Placeholder="Number or contact name" onsubmit="@StartNewThread" />
+                            <div class="btn small" @onclick="@StartNewThread"><label>Write</label></div>
+                        </div>
+                        <div class="list">
+                            @if ( !Data.PhoneThreads.Any() )
+                            {
+                                <label class="note">No messages. Texts are kept until you leave the server.</label>
+                            }
+                            @foreach ( var thread in Data.PhoneThreads.Take( 12 ) )
+                            {
+                                <div class="ct" @onclick="@(() => OpenThread( thread.Number ))">
+                                    <div class="av @(thread.IsPayphone ? "pp" : "")">@AvatarOf( thread.Number, thread.IsPayphone )</div>
+                                    <div class="tx">
+                                        <label class="b">@Data.PhoneLabel( thread.Number, thread.IsPayphone )</label>
+                                        <label class="s">@LastLine( thread )</label>
+                                    </div>
+                                    @if ( thread.Unread > 0 ) { <label class="n">@thread.Unread</label> }
+                                </div>
+                            }
+                        </div>
+                        <div class="grow"></div>
+                        <div class="hints"><div class="hint"><label class="key">Backspace</label><label>back</label></div></div>
+                    </div>
+                }
+                else if ( Screen == "thread" )
+                {
+                    <div class="app">
+                        <div class="ahead">
+                            <i class="back" @onclick="@Back">arrow_back</i>
+                            <label class="h3 clip">@Data.PhoneLabel( ThreadNumber )</label>
+                            <div class="grow"></div>
+                            <i class="act" @onclick="@(() => Dial( ThreadNumber ))">call</i>
+                            @if ( !IsContact( ThreadNumber ) ) { <i class="act" @onclick="@(() => EditContact( null, ThreadNumber ))">person_add</i> }
+                        </div>
+                        <label class="sub">@ThreadNumber</label>
+                        <div class="thread">
+                            @foreach ( var message in ThreadMessages )
+                            {
+                                <div class="mb @(message.Mine ? "me" : "them")">
+                                    <label>@message.Text</label>
+                                    <label class="small">@message.Clock</label>
+                                </div>
+                            }
+                        </div>
+                        <label class="note">Kept until you leave the server.</label>
+                        <div class="compose">
+                            <TextEntry @ref="ComposeEntry" class="in" Placeholder="Message" MaxLength="@(PhoneSystem.MaxTextLength)" onsubmit="@SendText" />
+                            <div class="send" @onclick="@SendText"><i>send</i></div>
+                        </div>
+                    </div>
+                }
+                else if ( Screen == "call" )
+                {
+                    <div class="app">
+                        @CallView()
+                    </div>
+                }
+                else if ( Screen == "911" )
+                {
+                    <div class="app">
+                        <div class="ahead">
+                            <i class="back" @onclick="@Back">arrow_back</i>
+                            <label class="h3">911</label>
+                            <div class="grow"></div>
+                            <label class="r">Free</label>
+                        </div>
+                        @E911View( false )
+                        <div class="grow"></div>
+                        <div class="hints"><div class="hint"><label class="key">Backspace</label><label>back</label></div></div>
+                    </div>
+                }
+                else if ( Screen == "cars" )
+                {
+                    <div class="app">
+                        <div class="ahead">
+                            <i class="back" @onclick="@Back">arrow_back</i>
+                            <label class="h3">Cars</label>
+                            <div class="grow"></div>
+                            <label class="r">@Data.OwnCars.Count owned</label>
+                        </div>
+                        <div class="list">
+                            @if ( Data.OwnCars.Count == 0 )
+                            {
+                                <label class="note">You don't own a car. The dealership sells them.</label>
+                            }
+                            @foreach ( var car in Data.OwnCars )
+                            {
+                                <div class="car @(car.State == OwnedCarState.Destroyed ? "wreck" : "")">
+                                    <div class="top"><label class="b">@car.Title</label><label class="plate">@car.Plate</label></div>
+                                    <label class="st">@car.StateText</label>
+                                    <div class="gauge">
+                                        <i>favorite</i><label class="v">@(MathF.Round( car.Health * 100 ))%</label>
+                                        <div class="bar"><div class="fill" style="width: @(MathF.Round( car.Health * 100 ))%"></div></div>
+                                        <i>local_gas_station</i><label class="v">@(MathF.Round( car.Fuel * 100 ))%</label>
+                                    </div>
+                                    <div class="acts">
+                                        @if ( car.State is OwnedCarState.Stored or OwnedCarState.Out )
+                                        {
+                                            <div class="btn small @(CarCooldown > 0 ? "off" : "")" @onclick="@(() => CallCar( car.Id ))"><label>Deliver to me</label></div>
+                                        }
+                                        @if ( car.State == OwnedCarState.Out )
+                                        {
+                                            <div class="btn small ghost" @onclick="@(() => StoreCar( car.Id ))"><label>Store</label></div>
+                                        }
+                                        @if ( car.State == OwnedCarState.Destroyed && car.ClaimSecondsLeft <= 0 )
+                                        {
+                                            <div class="btn small" @onclick="@(() => ClaimCar( car.Id ))"><label>Claim · @MoneyFormatter.Format( car.ClaimCost )</label></div>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        <label class="note">@CarsNote</label>
+                        <div class="grow"></div>
+                        <div class="hints"><div class="hint"><label class="key">Backspace</label><label>back</label></div></div>
+                    </div>
+                }
+                else if ( Screen == "city" )
+                {
+                    <div class="app">
+                        <div class="ahead">
+                            <i class="back" @onclick="@Back">arrow_back</i>
+                            <label class="h3">City</label>
+                        </div>
+                        @if ( City.IsValid() )
+                        {
+                            <div class="citystats">
+                                <div class="stat"><label class="lbl">Tax</label><label class="v">@City.TaxPercent%</label></div>
+                                <div class="stat"><label class="lbl">Treasury</label><label class="v">@MoneyFormatter.Format( City.Treasury )</label></div>
+                            </div>
+                            @if ( City.LockdownPhase != CityLockdownPhase.None )
+                            {
+                                <div class="alert"><i>gpp_maybe</i><label>@(City.LockdownPhase == CityLockdownPhase.Warning ? "Lockdown coming: get indoors." : "Lockdown: stay indoors.") @City.LockdownReason</label></div>
+                            }
+                        }
+                        <label class="lbl">Laws</label>
+                        <div class="list">
+                            @foreach ( var law in CitySystem.GetBoard( City ) )
+                            {
+                                <div class="law">
+                                    <label class="num">@law.Number</label>
+                                    <label class="tx">@law.Text@(law.SecondsUntilInForce > 0 ? $" (in force in {(int)law.SecondsUntilInForce} s)" : "")</label>
+                                </div>
+                            }
+                        </div>
+                        <div class="grow"></div>
+                        <div class="hints"><div class="hint"><label class="key">Backspace</label><label>back</label></div></div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    @if ( IsOpen && Data.IsValid() && PayphoneMode && Booth.IsValid() )
+    {
+        <div class="payphone glass">
+            <div class="ph">
+                <label class="h3">Payphone</label>
+                <label class="num">@Booth.Number</label>
+            </div>
+            <label class="sub">@MoneyFormatter.Format( PhoneSystem.PayphoneCost ) a call, 911 free · your cash @MoneyFormatter.Format( Data.Money )</label>
+
+            @if ( Data.PhoneCall != PhoneCallState.None && Data.PhoneCallBooth == Booth.Index )
+            {
+                <div class="boothcall">
+                    @CallView()
+                </div>
+            }
+            else if ( Booth911 )
+            {
+                @E911View( true )
+                <div class="acts">
+                    <div class="btn ghost" @onclick="@(() => Booth911 = false)"><label>Back to keypad</label></div>
+                </div>
+            }
+            else
+            {
+                <TextEntry @ref="BoothEntry" class="dial" Placeholder="555-0000" MaxLength="@(12)" onsubmit="@DialFromBooth" />
+                <div class="pad">
+                    @foreach ( var key in BoothKeys )
+                    {
+                        <div class="padkey @(key == "911" ? "em" : "")" @onclick="@(() => PressBoothKey( key ))">@PadLabel( key )</div>
+                    }
+                </div>
+                <div class="acts">
+                    <div class="btn" @onclick="@DialFromBooth"><label>Call · @MoneyFormatter.Format( PhoneSystem.PayphoneCost )</label></div>
+                    <div class="btn ghost" @onclick="@Close"><label>Hang up</label></div>
+                </div>
+            }
+
+            <label class="foot">They see "Payphone @Booth.Number", not your name. Anyone can call this booth back on @Booth.Number: it rings here, and whoever presses E answers.</label>
+        </div>
+    }
+</root>
+
+@code
+{
+    static readonly string[] PadKeys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "-", "0", "⌫"];
+    static readonly string[] BoothKeys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "911"];
+
+    /// <summary>The payphone closes past this (the host accepts up to PhoneSystem.PayphoneReach).</summary>
+    const float BoothCloseDistance = 190f;
+
+    /// <summary>How long the phone stays drawn after it's put away, sliding down (the scss transition is 0.2 s).</summary>
+    const float SlideAwaySeconds = 0.24f;
+
+    public static RpPhone Current { get; private set; }
+
+    /// <summary>The phone or a payphone is up: the ammo box hides for it (they take the same corner).</summary>
+    public static bool IsUp => Current is { IsOpen: true };
+
+    public bool IsOpen { get; private set; }
+    public bool PayphoneMode { get; private set; }
+
+    /// <summary>home, phone, contact, messages, thread, call, 911, cars, city.</summary>
+    public string Screen { get; private set; } = "home";
+
+    /// <summary>The Phone app's tab: keypad, recent, contacts.</summary>
+    public string PhoneTab { get; private set; } = "keypad";
+
+    Payphone Booth { get; set; }
+    bool Booth911 { get; set; }
+    string ThreadNumber { get; set; }
+    string EditingNumber { get; set; }
+    string _editName;
+    string _editNumber;
+
+    TextEntry DialEntry;
+    TextEntry BoothEntry;
+    TextEntry ComposeEntry;
+    TextEntry LineEntry;
+    TextEntry E911Entry;
+    TextEntry ContactNameEntry;
+    TextEntry ContactNumberEntry;
+    TextEntry NewNumberEntry;
+
+    int _seenCallId;
+    RealTimeSince _sincePutAway = 999f;
+    RealTimeSince _sinceRingtone = 999f;
+    RealTimeSince _sinceCarsRequest = 999f;
+    RealTimeSince _sinceContactsRequest = 999f;
+
+    PlayerData Data => PlayerData.All.FirstOrDefault( x => x.IsValid() && x.IsMe );
+    Player LocalPlayer => Player.FindLocalPlayer();
+    CityState City => CityState.Current;
+
+    bool Typing => InputFocus.Current is TextEntry;
+
+    /// <summary>The phone was just put away and is still sliding down off the screen.</summary>
+    bool SlidingAway => !IsOpen && _sincePutAway < SlideAwaySeconds;
+
+    static string Clock => DayNight.HasClock ? DayNight.FormatHour( DayNight.Hour ) : DateTime.Now.ToString( "HH:mm" );
+
+    // ---- lines on the home screen ----
+
+    string PhoneLine => Data.PhoneMissedCalls > 0
+        ? $"Missed call: {Data.PhoneLabel( Data.PhoneRecents.FirstOrDefault( x => x.Kind == PhoneRecentKind.Missed )?.Number )}"
+        : "Keypad, recent calls, contacts";
+
+    string MessagesLine
+    {
+        get
+        {
+            var thread = Data.PhoneThreads.FirstOrDefault();
+            var last = thread?.Messages.LastOrDefault();
+            return last is null ? "No messages" : $"{(last.Mine ? "You" : Data.PhoneLabel( thread.Number, thread.IsPayphone ))}: {last.Text}";
+        }
+    }
+
+    static int RespondersOnDuty => PlayerData.All.Count( x => x.IsValid() && x.Network.Owner is not null && EmergencyCalls.IsResponder( x ) );
+
+    string RespondersLine => RespondersOnDuty switch
+    {
+        0 => "Police and medics · none on duty",
+        1 => "Police and medics · 1 on duty",
+        var n => $"Police and medics · {n} on duty",
+    };
+
+    string CarsLine
+    {
+        get
+        {
+            var cars = Data.OwnCars;
+            if ( cars.Count == 0 ) return "No cars yet";
+            var car = cars.FirstOrDefault( x => x.State == OwnedCarState.Out ) ?? cars[0];
+            return cars.Count == 1 ? $"{car.Title} · {car.StateText}" : $"{cars.Count} cars · {car.Title} {car.StateText.ToLowerInvariant()}";
+        }
+    }
+
+    string CityLine
+    {
+        get
+        {
+            var city = City;
+            if ( !city.IsValid() ) return "Laws";
+            if ( city.LockdownPhase != CityLockdownPhase.None ) return "Lockdown";
+            return $"Tax {city.TaxPercent}% · {CitySystem.GetBoard( city ).Count} laws";
+        }
+    }
+
+    int CarCooldown => Math.Max( 0, (int)MathF.Ceiling( (float)Data.OwnCarCallReady.Relative ) );
+
+    string CarsNote => CarCooldown > 0
+        ? $"Next delivery in {CarCooldown} s. A delivered car parks in the nearest free bay."
+        : "Delivery is free, once a minute: the car parks in the nearest free bay. Wrecks come back through the insurance.";
+
+    // ---- calls ----
+
+    string CallLabel => Data.PhoneLabel( Data.PhoneCallNumber, Data.PhoneCallIsPayphone );
+
+    string CallDuration
+    {
+        get
+        {
+            var seconds = (int)Data.PhoneCallSince;
+            return $"{seconds / 60}:{seconds % 60:00}";
+        }
+    }
+
+    string CallStateText => Data.PhoneCall switch
+    {
+        PhoneCallState.Dialling => "Calling...",
+        PhoneCallState.Ringing => "Incoming call",
+        PhoneCallState.Active => CallDuration,
+        _ => Data.PhoneCallEndedReason ?? "Call ended.",
+    };
+
+    string CallBarText => Data.PhoneCall == PhoneCallState.Active ? $"{CallLabel} · {CallDuration}" : $"{CallLabel} · {CallStateText}";
+
+    RenderFragment CallView() => @<div class="callview">
+        <div class="callwho">
+            <div class="av">@AvatarOf( Data.PhoneCallNumber, Data.PhoneCallIsPayphone )</div>
+            <label class="h4">@CallLabel</label>
+            <label class="sub">@(Data.PhoneCallNumber ?? "") · @CallStateText</label>
+        </div>
+        <div class="callbtns">
+            @if ( Data.PhoneCall == PhoneCallState.Ringing )
+            {
+                <div class="cb ok" @onclick="@Answer"><div class="ci"><i>call</i></div><label>Answer</label></div>
+            }
+            @if ( Data.PhoneCall != PhoneCallState.None )
+            {
+                <div class="cb end" @onclick="@HangUp"><div class="ci"><i>call_end</i></div><label>@(Data.PhoneCall == PhoneCallState.Ringing ? "Decline" : "End")</label></div>
+            }
+            else
+            {
+                <div class="cb" @onclick="@(() => Dial( Data.PhoneCallNumber ))"><div class="ci"><i>call</i></div><label>Call again</label></div>
+            }
+        </div>
+        @if ( Data.PhoneCall == PhoneCallState.Active )
+        {
+            <div class="talk"><i>keyboard</i><label>No voice on calls yet: type, and only the other end sees it.</label></div>
+            <div class="thread">
+                @foreach ( var line in Data.PhoneCallLines.TakeLast( 8 ) )
+                {
+                    <div class="mb @(line.Mine ? "me" : "them")"><label>@line.Text</label></div>
+                }
+            </div>
+            <div class="compose">
+                <TextEntry @ref="LineEntry" class="in" Placeholder="@($"Type to {CallLabel}")" MaxLength="@(PhoneSystem.MaxTextLength)" onsubmit="@SendLine" />
+                <div class="send" @onclick="@SendLine"><i>send</i></div>
+            </div>
+        }
+    </div>;
+
+    RenderFragment E911View( bool booth ) => @<div class="e911">
+        <label class="lbl">What's happening?</label>
+        <TextEntry @ref="E911Entry" class="field tall" Placeholder="Two guys breaking into the pawn shop" MaxLength="@(EmergencyCalls.MaxTextLength)" onsubmit="@Send911" />
+        <div class="where"><i>place</i><label>@(booth ? "The payphone's location goes with it. They won't see your name." : "Your location goes with it.")</label></div>
+        <label class="onduty">@RespondersLine. Someone may call you back.</label>
+        <div class="btn send911" @onclick="@Send911"><label>Send to 911</label></div>
+        <label class="note">One call a minute. Calls are logged, and false reports can get you made wanted.</label>
+    </div>;
+
+    // ---- small helpers ----
+
+    /// <summary>A keypad key: the delete key is an icon (Poppins may not have the glyph).</summary>
+    static RenderFragment PadLabel( string key ) => key == "⌫" ? @<i>backspace</i> : @<label>@key</label>;
+
+    string AvatarOf( string number, bool payphone )
+    {
+        if ( payphone || PhoneNumbers.IsPayphone( number ) ) return "PP";
+        return PhoneNumbers.Initials( Data.PhoneLabel( number ) );
+    }
+
+    bool IsContact( string number ) => Data.OwnPhoneContacts.Any( x => x.Number == number );
+
+    static string RecentKindText( PhoneRecentKind kind ) => kind switch
+    {
+        PhoneRecentKind.Outgoing => "Outgoing",
+        PhoneRecentKind.Incoming => "Incoming",
+        _ => "Missed",
+    };
+
+    string LastLine( PhoneThread thread )
+    {
+        var last = thread.Messages.LastOrDefault();
+        return last is null ? thread.Number : $"{(last.Mine ? "You: " : "")}{last.Text}";
+    }
+
+    IEnumerable<PhoneMessage> ThreadMessages => Data.PhoneThreadWith( ThreadNumber )?.Messages.TakeLast( 10 ) ?? Enumerable.Empty<PhoneMessage>();
+
+    PlayerData ShareTarget
+    {
+        get
+        {
+            var target = LocalPlayer?.LookedAtPlayer();
+            return target.IsValid() && target.Network.Owner is not null ? PlayerData.For( target.Network.Owner ) : null;
+        }
+    }
+
+    static string TakeText( TextEntry entry )
+    {
+        var text = entry?.Text?.Trim() ?? "";
+        if ( entry is not null ) entry.Text = "";
+        return text;
+    }
+
+    /// <summary>A number from what was typed: a number, or a contact's name.</summary>
+    string ResolveNumber( string text )
+    {
+        if ( PhoneNumbers.Normalize( text ) is { } number ) return number;
+        return Data.OwnPhoneContacts.FirstOrDefault( x => string.Equals( x.Name, text?.Trim(), StringComparison.OrdinalIgnoreCase ) )?.Number;
+    }
+
+    void PressKey( TextEntry entry, string key )
+    {
+        if ( entry is null ) return;
+
+        var text = entry.Text ?? "";
+        entry.Text = key == "⌫" ? (text.Length > 0 ? text[..^1] : "") : text.Length < 12 ? text + key : text;
+        Sound.Play( "sounds/ui/ui.hover.sound" );
+    }
+
+    void PressBoothKey( string key )
+    {
+        if ( key == "911" )
+        {
+            Booth911 = true;
+            StateHasChanged();
+            return;
+        }
+
+        PressKey( BoothEntry, key );
+    }
+
+    // ---- actions ----
+
+    void Go( string screen )
+    {
+        Screen = screen;
+        if ( screen == "cars" ) { _sinceCarsRequest = 999f; }
+        StateHasChanged();
+    }
+
+    void OpenPhoneApp( string tab )
+    {
+        PhoneTab = tab;
+        Screen = "phone";
+        if ( tab == "recent" ) Data?.ClearPhoneMissedCalls();
+        StateHasChanged();
+    }
+
+    void OpenThread( string number )
+    {
+        if ( string.IsNullOrEmpty( number ) ) return;
+        ThreadNumber = number;
+        Data?.MarkPhoneThreadRead( number );
+        Go( "thread" );
+    }
+
+    void EditContact( string number, string nameOrNumber )
+    {
+        EditingNumber = number;
+        _editName = number is null ? "" : nameOrNumber;
+        _editNumber = number ?? nameOrNumber ?? "";
+        Go( "contact" );
+    }
+
+    void Back()
+    {
+        switch ( Screen )
+        {
+            case "home": Close(); return;
+            case "thread": Go( "messages" ); return;
+            case "contact": OpenPhoneApp( "contacts" ); return;
+            default: Go( "home" ); return;
+        }
+    }
+
+    void Dial( string number )
+    {
+        if ( string.IsNullOrEmpty( number ) || !Data.IsValid() ) return;
+        if ( number == PhoneNumbers.Emergency ) { Go( "911" ); return; }
+
+        Data.RequestPhoneDial( number );
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    void DialFromKeypad()
+    {
+        var text = DialEntry?.Text ?? "";
+        var number = ResolveNumber( text );
+        if ( number is null ) { Notices.AddNotice( "phone_disabled", Color.Red, "Numbers look like 555-0142.", 3 ); return; }
+        Dial( number );
+    }
+
+    void TextFromKeypad()
+    {
+        var number = ResolveNumber( DialEntry?.Text ?? "" );
+        if ( number is null || number == PhoneNumbers.Emergency ) { Notices.AddNotice( "phone_disabled", Color.Red, "Numbers look like 555-0142.", 3 ); return; }
+        OpenThread( number );
+    }
+
+    void SaveFromKeypad()
+    {
+        var number = PhoneNumbers.Normalize( DialEntry?.Text ?? "" );
+        if ( number is null || number == PhoneNumbers.Emergency ) { Notices.AddNotice( "phone_disabled", Color.Red, "Numbers look like 555-0142.", 3 ); return; }
+        EditContact( IsContact( number ) ? number : null, IsContact( number ) ? Data.PhoneLabel( number ) : number );
+    }
+
+    void StartNewThread()
+    {
+        var number = ResolveNumber( NewNumberEntry?.Text ?? "" );
+        if ( number is null || number == PhoneNumbers.Emergency ) { Notices.AddNotice( "phone_disabled", Color.Red, "Type a number (555-0142) or a contact's name.", 3 ); return; }
+        if ( NewNumberEntry is not null ) NewNumberEntry.Text = "";
+        OpenThread( number );
+    }
+
+    void SendText()
+    {
+        var text = TakeText( ComposeEntry );
+        if ( string.IsNullOrEmpty( text ) || string.IsNullOrEmpty( ThreadNumber ) || !Data.IsValid() ) return;
+        Data.RequestPhoneText( ThreadNumber, text );
+    }
+
+    void SendLine()
+    {
+        var text = TakeText( LineEntry );
+        if ( string.IsNullOrEmpty( text ) || !Data.IsValid() ) return;
+        Data.RequestPhoneLine( text );
+    }
+
+    void Answer()
+    {
+        Data?.RequestPhoneAnswer();
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    void HangUp()
+    {
+        Data?.RequestPhoneHangUp();
+        Sound.Play( "sounds/ui/ui.undo.sound" );
+    }
+
+    void Send911()
+    {
+        var text = TakeText( E911Entry );
+        if ( text.Length < EmergencyCalls.MinTextLength ) { Notices.AddNotice( "phone_disabled", Color.Red, "Say what's happening.", 3 ); return; }
+        if ( !Data.IsValid() ) return;
+
+        if ( PayphoneMode && Booth.IsValid() ) Data.RequestPayphone911( Booth.Index, text );
+        else Data.RequestPhone911( text );
+
+        Sound.Play( "sounds/ui/ui.spawn.sound" );
+        if ( PayphoneMode ) Booth911 = false;
+        else Go( "home" );
+    }
+
+    void SaveContact()
+    {
+        var name = ContactNameEntry?.Text?.Trim() ?? "";
+        var number = PhoneNumbers.Normalize( ContactNumberEntry?.Text ?? "" );
+        if ( string.IsNullOrEmpty( name ) ) { Notices.AddNotice( "phone_disabled", Color.Red, "Give the contact a name.", 3 ); return; }
+        if ( number is null || number == PhoneNumbers.Emergency ) { Notices.AddNotice( "phone_disabled", Color.Red, "Numbers look like 555-0142.", 3 ); return; }
+
+        // renumbering a contact: drop the old entry
+        if ( EditingNumber is not null && EditingNumber != number ) Data.RequestPhoneDeleteContact( EditingNumber );
+        Data.RequestPhoneSaveContact( name, number );
+        OpenPhoneApp( "contacts" );
+    }
+
+    void DeleteContact()
+    {
+        if ( EditingNumber is not null ) Data.RequestPhoneDeleteContact( EditingNumber );
+        OpenPhoneApp( "contacts" );
+    }
+
+    void ShareNumber()
+    {
+        var target = ShareTarget;
+        if ( !target.IsValid() || target.Network.Owner is null ) return;
+        Data.RequestPhoneShare( target.Network.Owner.Id );
+    }
+
+    void CallCar( string id ) => LocalPlayer?.RequestCallCar( id );
+    void StoreCar( string id ) => LocalPlayer?.RequestStoreCar( id );
+    void ClaimCar( string id ) => LocalPlayer?.RequestClaimCar( id );
+
+    void DialFromBooth()
+    {
+        if ( !Booth.IsValid() || !Data.IsValid() ) return;
+
+        var text = BoothEntry?.Text ?? "";
+        var number = PhoneNumbers.Normalize( text );
+        if ( number == PhoneNumbers.Emergency ) { Booth911 = true; return; }
+        if ( number is null ) { Notices.AddNotice( "phone_disabled", Color.Red, "Numbers look like 555-0142.", 3 ); return; }
+
+        Data.RequestPayphoneDial( Booth.Index, number );
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    // ---- open and close ----
+
+    /// <summary>Takes the phone out on <paramref name="screen"/> (home, phone, messages, 911, cars, city, call). For tests too.</summary>
+    public void Open( string screen = "home" )
+    {
+        var data = Data;
+        if ( !data.IsValid() ) return;
+
+        // one window at a time: the M menu and the I screen are full-screen
+        if ( RpMenu.Current is { IsOpen: true } menu ) menu.Close();
+        if ( RpInventoryScreen.Current is { IsOpen: true } inventory ) inventory.Close();
+
+        if ( PayphoneMode ) LeavePayphone();
+
+        IsOpen = true;
+        Screen = screen ?? "home";
+        if ( Screen == "phone" && PhoneTab == "recent" ) data.ClearPhoneMissedCalls();
+        if ( !data.HasPhoneContacts ) { _sinceContactsRequest = 0; data.RequestPhoneContacts(); }
+        data.RequestCarsSnapshot();
+        _sinceCarsRequest = 0;
+        Sound.Play( "sounds/ui/ui.weapon.select.sound" );
+        StateHasChanged();
+    }
+
+    /// <summary>E on a payphone (<see cref="Payphone"/>).</summary>
+    public void OpenPayphone( Payphone booth )
+    {
+        if ( !booth.IsValid() || !Data.IsValid() ) return;
+
+        if ( RpMenu.Current is { IsOpen: true } menu ) menu.Close();
+        if ( RpInventoryScreen.Current is { IsOpen: true } inventory ) inventory.Close();
+
+        IsOpen = true;
+        PayphoneMode = true;
+        Booth = booth;
+        Booth911 = false;
+        StateHasChanged();
+    }
+
+    public void Close()
+    {
+        if ( !IsOpen ) return;
+
+        if ( PayphoneMode ) LeavePayphone();
+        else
+        {
+            Sound.Play( "sounds/ui/ui.weapon.close.sound" );
+            _sincePutAway = 0;
+        }
+
+        IsOpen = false;
+        PayphoneMode = false;
+        StateHasChanged();
+    }
+
+    public void Toggle()
+    {
+        if ( IsOpen && !PayphoneMode ) Close();
+        else Open( Data?.PhoneCall is PhoneCallState.Ringing or PhoneCallState.Dialling or PhoneCallState.Active && Data.PhoneCallBooth < 0 ? "call" : "home" );
+    }
+
+    /// <summary>Leaving the payphone hangs it up, as walking away would.</summary>
+    void LeavePayphone()
+    {
+        if ( Data is { } data && Booth.IsValid() && data.PhoneCall != PhoneCallState.None && data.PhoneCallBooth == Booth.Index )
+            data.RequestPhoneHangUp();
+
+        PayphoneMode = false;
+        Booth = null;
+        Booth911 = false;
+    }
+
+    [ConCmd( "rp_phone", Help = "Take out or put away your phone (the Phone key, Up arrow; Down arrow puts it away)." )]
+    static void ToggleCommand() => Current?.Toggle();
+
+    protected override void OnEnabled()
+    {
+        base.OnEnabled();
+        Current = this;
+    }
+
+    protected override void OnDisabled()
+    {
+        base.OnDisabled();
+        if ( Current == this ) Current = null;
+    }
+
+    protected override void OnUpdate()
+    {
+        var data = Data;
+
+        // the "Phone" action (Up arrow by default) is in ProjectSettings/Input.config, so players can rebind it
+        if ( !Typing && Input.Pressed( "Phone" ) && data.IsValid() )
+        {
+            if ( data.PhoneCall == PhoneCallState.Ringing && data.PhoneCallBooth < 0 && !(IsOpen && !PayphoneMode && Screen == "call") )
+            {
+                data.RequestPhoneAnswer();
+                Open( "call" );
+            }
+            else
+            {
+                Toggle();
+            }
+        }
+
+        if ( !data.IsValid() )
+        {
+            if ( IsOpen ) Close();
+            return;
+        }
+
+        // a new call (you dialled, or it's ringing) brings up the call screen if the phone is out
+        if ( data.PhoneCallId != _seenCallId && data.PhoneCall != PhoneCallState.None )
+        {
+            _seenCallId = data.PhoneCallId;
+            if ( IsOpen && !PayphoneMode && data.PhoneCallBooth < 0 ) Go( "call" );
+        }
+
+        // ringtone, on your own phone only (a ringing payphone rings in the world)
+        if ( data.PhoneCall == PhoneCallState.Ringing && data.PhoneCallBooth < 0 && _sinceRingtone > 1.6f )
+        {
+            _sinceRingtone = 0;
+            Sound.Play( "sounds/ui/ui.select.sound" );
+        }
+
+        if ( !IsOpen ) return;
+
+        if ( Input.EscapePressed )
+        {
+            Input.EscapePressed = false;
+            Close();
+            return;
+        }
+
+        // the "PhoneAway" action (Down arrow by default, Input.config) puts your own phone away; Up still toggles it
+        if ( !PayphoneMode && !Typing && Input.Pressed( "PhoneAway" ) )
+        {
+            Close();
+            return;
+        }
+
+        if ( !Typing && Input.Keyboard.Pressed( "backspace" ) )
+        {
+            if ( PayphoneMode )
+            {
+                if ( Booth911 ) Booth911 = false;
+                else Close();
+            }
+            else
+            {
+                Back();
+            }
+
+            return;
+        }
+
+        if ( PayphoneMode )
+        {
+            var player = LocalPlayer;
+            if ( !Booth.IsValid() || !Booth.Active || !player.IsValid() || player.Health <= 0 || player.IsDowned
+                || player.WorldPosition.Distance( Booth.WorldPosition ) > BoothCloseDistance )
+                Close();
+            return;
+        }
+
+        // a call that ended leaves its screen after a moment
+        if ( Screen == "call" && data.PhoneCall == PhoneCallState.None && data.PhoneCallEndedAgo > 2.5f )
+            Go( "home" );
+
+        if ( Screen == "thread" )
+            data.MarkPhoneThreadRead( ThreadNumber );
+
+        if ( Screen == "cars" && _sinceCarsRequest > 3f )
+        {
+            _sinceCarsRequest = 0;
+            data.RequestCarsSnapshot();
+        }
+
+        if ( !data.HasPhoneContacts && _sinceContactsRequest > 2f )
+        {
+            _sinceContactsRequest = 0;
+            data.RequestPhoneContacts();
+        }
+    }
+
+    protected override void OnTreeBuilt()
+    {
+        base.OnTreeBuilt();
+
+        // fill the contact editor once, when it's first drawn
+        if ( Screen == "contact" && ContactNameEntry is not null && _editName is not null )
+        {
+            ContactNameEntry.Text = _editName;
+            if ( ContactNumberEntry is not null ) ContactNumberEntry.Text = _editNumber ?? "";
+            _editName = null;
+            _editNumber = null;
+        }
+    }
+
+    // ---- the toast while the phone is away ----
+
+    bool IncomingAway => Data is { } data && data.PhoneCall == PhoneCallState.Ringing && data.PhoneCallBooth < 0 && !(IsOpen && !PayphoneMode);
+
+    bool ToastVisible
+    {
+        get
+        {
+            var data = Data;
+            if ( !data.IsValid() ) return false;
+            if ( IncomingAway ) return true;
+            return data.PhoneToastAgo < 5f && !(IsOpen && !PayphoneMode) && !string.IsNullOrEmpty( data.PhoneToastTitle );
+        }
+    }
+
+    string ToastTitle => IncomingAway ? CallLabel : Data?.PhoneToastTitle;
+    string ToastText => IncomingAway ? $"Calling · {Data.PhoneCallNumber}" : Data?.PhoneToastText;
+    string ToastInitials => IncomingAway ? AvatarOf( Data.PhoneCallNumber, Data.PhoneCallIsPayphone ) : PhoneNumbers.Initials( Data?.PhoneToastTitle );
+
+    protected override int BuildHash()
+    {
+        var data = Data;
+        if ( !data.IsValid() ) return HashCode.Combine( IsOpen );
+
+        var toast = HashCode.Combine( ToastVisible, IncomingAway, data.PhoneToastTitle, data.PhoneToastText );
+        if ( !IsOpen ) return HashCode.Combine( IsOpen, toast, SlidingAway );
+
+        var call = HashCode.Combine( data.PhoneCall, data.PhoneCallId, data.PhoneCall == PhoneCallState.Active ? (int)data.PhoneCallSince : 0, data.PhoneCallEndedReason );
+        var view = HashCode.Combine( Screen, PhoneTab, ThreadNumber, EditingNumber, PayphoneMode, Booth, Booth911 );
+
+        var app = 0;
+        if ( Screen is "cars" or "home" ) app = HashCode.Combine( data.OwnCarsVersion, CarCooldown );
+        if ( Screen is "city" or "home" && City.IsValid() ) app = HashCode.Combine( app, City.LawsBlob, City.Ordinances, City.TaxPercent, City.LockdownPhase );
+        if ( Screen == "city" && City.IsValid() ) app = HashCode.Combine( app, City.Treasury, City.LockdownReason, (int)CitySystem.GetBoard( City ).Sum( x => x.SecondsUntilInForce ) );
+        if ( Screen is "911" or "home" || Booth911 ) app = HashCode.Combine( app, RespondersOnDuty );
+        if ( Screen == "phone" && PhoneTab == "contacts" ) app = HashCode.Combine( app, ShareTarget );
+        if ( PayphoneMode ) app = HashCode.Combine( app, data.Money );
+
+        return HashCode.Combine( IsOpen, toast, call, view, app, data.PhoneVersion, data.PhoneNumber, Clock );
+    }
+}

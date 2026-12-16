@@ -1,0 +1,58 @@
+@using Sandbox;
+@namespace Bongo.Visitors
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: a visitor's prop count against their limits, bottom centre, only while the spawn menu is open
+    (PropLimits, docs/visitor-tier.md). Staff have no limits and don't see it. Created by PropLimits on every
+    client, on its own ScreenPanel above the spawn menu. The root stays transparent (a PanelComponent's root
+    always paints); only the strip is styled.
+*@
+
+@if ( !ShouldShow )
+    return;
+
+<root>
+    <div class="strip">
+        @foreach ( var (label, count, max) in Rows() )
+        {
+            <div class="row @(count >= max ? "full" : "")">
+                <label class="n">@label</label>
+                <label class="c">@count/@max</label>
+            </div>
+        }
+    </div>
+</root>
+
+@code
+{
+    PlayerData Data => PlayerData.All.FirstOrDefault( x => x.IsValid() && x.IsMe );
+
+    bool ShouldShow => SpawnMenuHost.IsOpen && !Staff.LocalIsStaff && Data.IsValid() && Rows().Any();
+
+    /// <summary>Props always (when limited); the rest once you have one out.</summary>
+    System.Collections.Generic.IEnumerable<(string Label, int Count, int Max)> Rows()
+    {
+        var data = Data;
+        if ( !data.IsValid() ) yield break;
+
+        if ( PropLimits.MaxProps >= 0 ) yield return ("Props", data.OwnedProps, PropLimits.MaxProps);
+        if ( PropLimits.MaxBlocks >= 0 && data.OwnedBlocks > 0 ) yield return ("Blocks", data.OwnedBlocks, PropLimits.MaxBlocks);
+        if ( PropLimits.MaxConstraints >= 0 && data.OwnedConstraints > 0 ) yield return ("Constraints", data.OwnedConstraints, PropLimits.MaxConstraints);
+        if ( PropLimits.MaxBalloons >= 0 && data.OwnedBalloons > 0 ) yield return ("Balloons", data.OwnedBalloons, PropLimits.MaxBalloons);
+        if ( PropLimits.MaxLights >= 0 && data.OwnedLights > 0 ) yield return ("Lights", data.OwnedLights, PropLimits.MaxLights);
+        if ( PropLimits.MaxEntities >= 0 && data.OwnedEntities > 0 ) yield return ("Entities", data.OwnedEntities, PropLimits.MaxEntities);
+    }
+
+    protected override int BuildHash()
+    {
+        var data = Data;
+        if ( !SpawnMenuHost.IsOpen || !data.IsValid() ) return HashCode.Combine( SpawnMenuHost.IsOpen );
+
+        return HashCode.Combine(
+            Staff.LocalIsStaff,
+            HashCode.Combine( data.OwnedProps, data.OwnedBlocks, data.OwnedConstraints, data.OwnedBalloons, data.OwnedLights, data.OwnedEntities ),
+            HashCode.Combine( PropLimits.MaxProps, PropLimits.MaxBlocks, PropLimits.MaxConstraints, PropLimits.MaxBalloons, PropLimits.MaxLights, PropLimits.MaxEntities ) );
+    }
+}

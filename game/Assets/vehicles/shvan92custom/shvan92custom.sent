@@ -1,0 +1,12 @@
+{
+  "Prefab": {
+    "Path": "vehicles/shvan92custom/shvan92custom.prefab"
+  },
+  "Title": "Shvan 92 Custom",
+  "Description": "A '92 panel van.",
+  "Category": "Vehicle",
+  "IncludeCode": false,
+  "Developer": false,
+  "__references": [],
+  "__version": 0
+}

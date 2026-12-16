@@ -1,0 +1,42 @@
+{
+  "RootObject": {
+    "__guid": "b9494325-f939-40c6-9c34-a5a343ec6ae3",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "media_projector",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "MediaSpawnEntity",
+        "__guid": "0d8f3554-f3f4-4e4b-b846-a608f288580d",
+        "__enabled": true,
+        "Flags": 0,
+        "Kind": "Projector"
+      }
+    ],
+    "Children": [],
+    "__properties": {
+      "NetworkInterpolation": true,
+      "TimeScale": 1,
+      "WantsSystemScene": true,
+      "Metadata": {}
+    },
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "MenuPath": null,
+  "MenuIcon": null,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

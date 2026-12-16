@@ -1,0 +1,244 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: the Civic HUD (docs/ui-design.md, docs/mockups/civic-v2.html, approved by us 2026-12-03).
+    Bottom left: one see-through dock with who you are (initials ringed in the job colour, RP name, job),
+    health and armour (Sandbox's own box is hidden by RpHudVisibility), money and the salary. No M key on
+    the dock (useless once learned); new players get a one-time welcome tip above it instead, until
+    they first open the menu. Top right: the job vote card, cast with [ and ] (VoteYes / VoteNo).
+*@
+
+@if ( !ShouldShow )
+    return;
+
+<root>
+    <div class="dock glass">
+        <div class="avatar" style="border-color: @JobColor">@Initials</div>
+        <div class="who">
+            <label class="name">@Data.DisplayName</label>
+            <label class="job" style="color: @JobColor">@Data.JobTitle</label>
+        </div>
+        <div class="sep"></div>
+        <div class="vitals">
+            <div class="vital health">
+                <i>favorite</i>
+                <label class="num">@Health</label>
+                <div class="bar"><div class="fill" style="width: @(HealthFraction * 100f)%"></div></div>
+            </div>
+            <div class="vital armour">
+                <i>shield</i>
+                <label class="num">@Armour</label>
+                <div class="bar"><div class="fill" style="width: @(ArmourFraction * 100f)%"></div></div>
+            </div>
+        </div>
+        <div class="sep"></div>
+        <div class="wallet">
+            <label class="money">@MoneyFormatter.Format( Data.Money )</label>
+            @* bank line (docs/banking.md): stands in for the salary line for a few seconds when the bank balance changes and while an ATM is open, GTA Online style *@
+            @if ( BankOpacity > 0f )
+            {
+                <div class="bank" style="opacity: @Css( BankOpacity )">
+                    <i>account_balance</i>
+                    <label>Bank</label>
+                    <label class="amt">@MoneyFormatter.Format( Math.Max( 0, Data.LocalBankBalance ) )</label>
+                    @if ( ShowBankChange )
+                    {
+                        <label class="chg @(Data.LocalBankChange > 0 ? "up" : "down")">@(Data.LocalBankChange > 0 ? "+" : "-")@MoneyFormatter.Format( Math.Abs( Data.LocalBankChange ) )</label>
+                    }
+                </div>
+            }
+            else if ( Salary > 0 )
+            {
+                <label class="pay" style="opacity: @Css( PayOpacity )">+@MoneyFormatter.Format( Salary )/@SalaryEvery</label>
+            }
+        </div>
+    </div>
+
+    @if ( ShowMenuTip )
+    {
+        <div class="tip glass">
+            <label class="title">Welcome to the city</label>
+            <div class="line">
+                <label>Press</label>
+                <label class="key">@MenuKey</label>
+                <label>for the roleplay menu: jobs, shop and your property.</label>
+            </div>
+        </div>
+    }
+
+    @if ( Vote.IsValid() && Vote.IsVoteActive )
+    {
+        <div class="vote glass">
+            <div class="drain" style="width: @(VoteFraction * 100f)%"></div>
+            <div class="top">
+                <label class="title">Job vote</label>
+                <label class="time">@(VoteSeconds) s</label>
+            </div>
+            <label class="question"><b>@Vote.CandidateName</b> wants to become <b>@Vote.JobTitle</b></label>
+            <div class="tally"><div class="yes" style="width: @(YesFraction * 100f)%"></div></div>
+            <div class="keys">
+                <div class="k"><label class="key">[</label><label>Yes @Vote.YesVotes</label></div>
+                <div class="k"><label class="key">]</label><label>No @Vote.NoVotes</label></div>
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    PlayerData Data => PlayerData.All.FirstOrDefault( x => x.IsValid() && x.IsMe );
+    JobVoteManager Vote => JobVoteManager.Current;
+    Player LocalPlayer => Player.FindLocalPlayer();
+
+    /// <summary>
+    /// Sandbox's Hud.IsVisible( Vitals ) is always false now (RpHudVisibility hides their box), so ask the
+    /// player's own settings and the camera / freecam / driving hide directly.
+    /// </summary>
+    bool VitalsHiddenByPlayer => ((GamePreferences.HiddenHud | (LocalPlayer?.HiddenHud ?? HudElement.None)) & HudElement.Vitals) != 0;
+
+    bool ShouldShow => Data.IsValid() && !VitalsHiddenByPlayer && !(SpawnMenuHost.IsOpen && SpawnMenuHost.GetActiveMode() is not ContextMenuHost);
+
+    int Health => (int)MathF.Ceiling( LocalPlayer?.Health ?? 0f );
+    int Armour => (int)MathF.Ceiling( LocalPlayer?.Armour ?? 0f );
+    float HealthFraction => Math.Clamp( (LocalPlayer?.Health ?? 0f) / MathF.Max( 1f, LocalPlayer?.MaxHealth ?? 100f ), 0f, 1f );
+    float ArmourFraction => Math.Clamp( (LocalPlayer?.Armour ?? 0f) / MathF.Max( 1f, LocalPlayer?.MaxArmour ?? 100f ), 0f, 1f );
+
+    int Salary => Data?.CurrentJob?.Salary ?? 0;
+    string JobColor => (Data?.CurrentJob?.GetDisplayColor() ?? Color.White).Hex;
+
+    string Initials
+    {
+        get
+        {
+            var parts = (Data?.DisplayName ?? "?").Split( ' ', StringSplitOptions.RemoveEmptyEntries );
+            if ( parts.Length == 0 ) return "?";
+            var first = char.ToUpperInvariant( parts[0][0] );
+            return parts.Length > 1 ? $"{first}{char.ToUpperInvariant( parts[^1][0] )}" : first.ToString();
+        }
+    }
+
+    /// <summary>"4min", "90s": how often the salary comes, shown as "+$45/4min" (2026-12-03: a quiet line, no countdown).</summary>
+    string SalaryEvery
+    {
+        get
+        {
+            var seconds = (int)MathF.Round( RoleplaySystem.SalaryInterval );
+            if ( seconds <= 0 ) return "payday";
+            return seconds % 60 == 0 ? $"{seconds / 60}min" : seconds > 60 ? $"{seconds / 60f:0.#}min" : $"{seconds}s";
+        }
+    }
+
+    int VoteSeconds => Math.Max( 0, (int)MathF.Ceiling( Vote?.SecondsRemaining ?? 0f ) );
+    float VoteFraction => Math.Clamp( (Vote?.SecondsRemaining ?? 0f) / JobVoteManager.VoteDurationSeconds, 0f, 1f );
+    float YesFraction
+    {
+        get
+        {
+            var total = (Vote?.YesVotes ?? 0) + (Vote?.NoVotes ?? 0);
+            return total == 0 ? 0.5f : (Vote?.YesVotes ?? 0) / (float)total;
+        }
+    }
+
+    /// <summary>Remembered on the player's machine once they've opened the RP menu.</summary>
+    const string MenuTipCookie = "bongo.rp.menu_tip_seen";
+    const float MenuTipSeconds = 25f;
+
+    bool _menuTipSeen = Game.Cookies.Get( MenuTipCookie, false );
+    RealTimeSince _sinceShown;
+    bool _tipTimerStarted;
+
+    bool ShowMenuTip => !_menuTipSeen && _tipTimerStarted && _sinceShown < MenuTipSeconds;
+
+    string MenuKey => (Input.GetButtonOrigin( "RpMenu" ) ?? "M").ToUpperInvariant();
+
+    // ---- the bank line (docs/banking.md; 2026-12-09: show the bank as well as cash on hand) ----
+
+    const float BankHoldSeconds = 5f;
+    const float BankFadeInSeconds = 0.25f;
+    const float BankFadeOutSeconds = 0.6f;
+
+    RealTimeSince _sinceBankWanted = 999f;
+    RealTimeSince _sinceBankAppeared = 999f;
+    RealTimeSince _sinceBankHidden = 999f;
+    bool _bankVisible;
+
+    float BankOpacity { get; set; }
+
+    /// <summary>The salary line fades back in once the bank line has gone.</summary>
+    float PayOpacity => Math.Clamp( _sinceBankHidden / BankFadeInSeconds, 0f, 1f );
+
+    bool ShowBankChange => Data.IsValid() && Data.LocalBankChange != 0 && Data.SinceLocalBankChange < BankHoldSeconds + BankFadeOutSeconds;
+
+    static string Css( float value ) => value.ToString( "0.00", System.Globalization.CultureInfo.InvariantCulture );
+
+    /// <summary>Shown for a few seconds after the balance changes (salary, deposit, withdrawal, interest) and while an ATM is open.</summary>
+    void UpdateBankLine()
+    {
+        var data = Data;
+        var known = data.IsValid() && data.LocalBankBalance >= 0;
+
+        if ( known && AtmPanel.IsAtmOpen )
+            _sinceBankWanted = 0;
+        else if ( known && data.SinceLocalBankChange < _sinceBankWanted )
+            _sinceBankWanted = data.SinceLocalBankChange;
+
+        var visible = known && _sinceBankWanted < BankHoldSeconds + BankFadeOutSeconds;
+        if ( visible && !_bankVisible ) _sinceBankAppeared = 0;
+        if ( !visible && _bankVisible ) _sinceBankHidden = 0;
+        _bankVisible = visible;
+
+        if ( !visible )
+        {
+            BankOpacity = 0f;
+            return;
+        }
+
+        var fadeIn = Math.Clamp( _sinceBankAppeared / BankFadeInSeconds, 0f, 1f );
+        var fadeOut = _sinceBankWanted < BankHoldSeconds ? 1f : Math.Clamp( 1f - (_sinceBankWanted - BankHoldSeconds) / BankFadeOutSeconds, 0f, 1f );
+        BankOpacity = MathF.Max( 0.01f, MathF.Min( fadeIn, fadeOut ) );
+    }
+
+    protected override void OnUpdate()
+    {
+        UpdateBankLine();
+
+        if ( !_menuTipSeen )
+        {
+            if ( !_tipTimerStarted && ShouldShow )
+            {
+                _tipTimerStarted = true;
+                _sinceShown = 0;
+            }
+
+            if ( Input.Pressed( "RpMenu" ) && InputFocus.Current is not TextEntry )
+            {
+                _menuTipSeen = true;
+                Game.Cookies.Set( MenuTipCookie, true );
+            }
+        }
+
+        // bongo: vote from the HUD with the VoteYes / VoteNo actions ([ and ] by default,
+        // ProjectSettings/Input.config) instead of having to open the M menu.
+        if ( !Vote.IsValid() || !Vote.IsVoteActive || InputFocus.Current is TextEntry )
+            return;
+
+        if ( Input.Pressed( "VoteYes" ) )
+            Vote.RequestVote( true );
+        else if ( Input.Pressed( "VoteNo" ) )
+            Vote.RequestVote( false );
+    }
+
+    protected override int BuildHash()
+    {
+        if ( !ShouldShow ) return 0;
+
+        var vote = Vote.IsValid() && Vote.IsVoteActive ? HashCode.Combine( Vote.Revision, Vote.YesVotes, Vote.NoVotes, VoteSeconds ) : 0;
+        var vitals = HashCode.Combine( Health, Armour, (int)(HealthFraction * 200), (int)(ArmourFraction * 200) );
+        var bank = _bankVisible ? HashCode.Combine( (int)(BankOpacity * 20f), Data.LocalBankBalance, Data.LocalBankChange, ShowBankChange ) : 0;
+        var pay = HashCode.Combine( Salary, SalaryEvery, bank, (int)(PayOpacity * 20f) );
+        return HashCode.Combine( Data.DisplayName, Data.JobTitle, Data.Money, JobColor, vitals, pay, vote, ShowMenuTip );
+    }
+}

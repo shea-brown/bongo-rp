@@ -1,0 +1,42 @@
+{
+  "RootObject": {
+    "__guid": "8b155283-5b9f-4c7a-8dec-7d0361533c79",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "media_flatscreen",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "MediaSpawnEntity",
+        "__guid": "4a43df14-e97b-43e9-99c9-9e78f304c0e8",
+        "__enabled": true,
+        "Flags": 0,
+        "Kind": "FlatScreen"
+      }
+    ],
+    "Children": [],
+    "__properties": {
+      "NetworkInterpolation": true,
+      "TimeScale": 1,
+      "WantsSystemScene": true,
+      "Metadata": {}
+    },
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "MenuPath": null,
+  "MenuIcon": null,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

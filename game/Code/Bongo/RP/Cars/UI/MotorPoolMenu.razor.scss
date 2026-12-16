@@ -1,0 +1,212 @@
+// bongo: a motor pool's menu (docs/cars-dealer-and-ownership.md section 8, "Built: police motor pool"). The dealer
+// menu's look, copied (DealerMenu.razor.scss): Poppins, see-through frosted glass, rounded corners. Sizes are at
+// 1080p; the screen panel scales them. The root stays transparent: a PanelComponent's root always paints.
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+$faint: rgba(236, 241, 248, 0.42);
+$line: rgba(255, 255, 255, 0.14);
+$cash: #6ff0b0;
+$hp: #ff6170;
+$ink: #11141a;
+$tile: rgba(255, 255, 255, 0.05);
+$tile-line: rgba(255, 255, 255, 0.08);
+
+MotorPoolMenu {
+    position: absolute;
+    left: 0px;
+    top: 0px;
+    right: 0px;
+    bottom: 0px;
+    pointer-events: none;
+    font-family: Poppins;
+    color: $text;
+    justify-content: center;
+    align-items: center;
+
+    &.open {
+        pointer-events: all;
+    }
+
+    .pool {
+        width: 640px;
+        max-height: 860px;
+        flex-direction: column;
+        gap: 12px;
+        padding: 18px 22px 16px 22px;
+        border-radius: 16px;
+        background-color: rgba(14, 18, 26, 0.8);
+        backdrop-filter: blur(30px);
+        border: 1px solid $line;
+        box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.28);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+        pointer-events: all;
+        overflow: scroll;
+    }
+
+    .head {
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+
+        i {
+            font-size: 24px;
+            color: $cash;
+        }
+
+        .title {
+            font-size: 21px;
+            font-weight: 600;
+        }
+
+        .grow {
+            flex-grow: 1;
+        }
+
+        .close {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+
+            i {
+                font-size: 20px;
+                color: $dim;
+            }
+
+            &:hover {
+                background-color: rgba(255, 255, 255, 0.1);
+            }
+        }
+    }
+
+    .section {
+        margin-top: 4px;
+        font-size: 13px;
+        font-weight: 600;
+        color: $dim;
+        flex-shrink: 0;
+    }
+
+    .empty {
+        font-size: 14px;
+        color: $faint;
+    }
+
+    .row {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 14px;
+        border-radius: 12px;
+        background-color: $tile;
+        border: 1px solid $tile-line;
+        flex-shrink: 0;
+
+        .info {
+            flex-grow: 1;
+            flex-shrink: 1;
+            min-width: 0px;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .line {
+            flex-direction: row;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .name {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .plate {
+            padding: 1px 6px;
+            border-radius: 5px;
+            background-color: rgba(255, 255, 255, 0.9);
+            color: $ink;
+            font-size: 11.5px;
+            font-weight: 700;
+            text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+        }
+
+        .sub {
+            font-size: 12.5px;
+            color: $dim;
+        }
+
+        .actions {
+            flex-direction: row;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 6px;
+            max-width: 300px;
+        }
+    }
+
+    .btn {
+        flex-shrink: 0;
+        justify-content: center;
+        align-items: center;
+        padding: 8px 14px;
+        border-radius: 8px;
+        background-color: white;
+        color: $ink;
+        font-size: 13.5px;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+
+        &:hover { background-color: #dfe4ec; }
+
+        &.ghost {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: $text;
+
+            &:hover { background-color: rgba(255, 255, 255, 0.18); }
+        }
+
+        &.off {
+            opacity: 0.4;
+        }
+    }
+
+    .status {
+        font-size: 13.5px;
+        color: $hp;
+    }
+
+    .note {
+        font-size: 12.5px;
+        color: $faint;
+        flex-shrink: 0;
+    }
+
+    .foot {
+        flex-direction: row;
+        align-items: center;
+        gap: 7px;
+        font-size: 12.5px;
+        color: $dim;
+        flex-shrink: 0;
+
+        .key {
+            min-width: 22px;
+            height: 22px;
+            padding: 0px 6px;
+            border-radius: 6px;
+            background-color: rgba(255, 255, 255, 0.92);
+            color: #12151b;
+            font-size: 12px;
+            font-weight: 700;
+            justify-content: center;
+            align-items: center;
+            text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+        }
+    }
+}

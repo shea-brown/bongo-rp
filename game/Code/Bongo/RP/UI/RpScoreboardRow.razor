@@ -1,0 +1,154 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@using Sandbox.Platform;
+@inherits Panel
+
+@*
+    bongo: one player in the Tab scoreboard (RpScoreboard). Styled from RpScoreboard.razor.scss.
+    Right-click keeps Facepunch's row actions (Code/UI/ScoreboardRow.razor): profile, copy Steam ID,
+    and kick / ban for admins. Since 26.12.08a games can't mute anyone (VoiceChat.SetMuted is the
+    menu's alone), so the speaker shows the state and opens the player's card, where muting is.
+*@
+
+<root class="row @(IsMe ? "me" : "")">
+    @if ( Data.IsValid() && Connection is not null )
+    {
+        <div class="c-av">
+            <div class="avatar" style="border-color: @RingColor">@Initials</div>
+        </div>
+
+        <div class="c-name">
+            @* TODO(country flag): s&box doesn't expose another player's country. Sandbox.Engine.xml has nothing
+               for it on Connection, Friend or Networking; the only country field is
+               Sandbox.Services.Leaderboards.Board2.Entry.CountryCode (a leaderboard entry). Steam itself only
+               tells a client its own IP country. Add the flag here (21 x 14, 3 px corners, 10 px right margin,
+               per civic-v2.html) once there is a source, e.g. each client reporting its own country to the host. *@
+            <label class="rp">@Data.DisplayName</label>
+            @if ( ShowSteamName )
+            {
+                <label class="steam">@Connection.DisplayName</label>
+            }
+            @if ( IsFriend )
+            {
+                <label class="friend">friend</label>
+            }
+        </div>
+
+        <label class="c-job" style="color: @JobTextColor">@Data.JobTitle</label>
+        <label class="c-ping @(Ping > 100 ? "bad" : "")">@Ping ms</label>
+
+        @if ( IsMe )
+        {
+            <div class="c-mute"></div>
+        }
+        else
+        {
+            <div class="c-mute mute @(IsMuted ? "on" : "")" @onclick="@OpenPlayerCard">
+                <i>@(IsMuted ? "volume_off" : "volume_up")</i>
+            </div>
+        }
+    }
+</root>
+
+@code
+{
+    public PlayerData Data { get; set; }
+
+    Connection Connection => Data?.Network.Owner;
+    bool IsMe => Connection is not null && Connection == Connection.Local;
+    bool IsMuted => Connection is not null && VoiceChat.IsMuted( Connection );
+    bool IsFriend => !IsMe && Connection is not null && new Friend( Connection.SteamId ).IsFriend;
+    int Ping => Connection is null ? 0 : Connection.Ping.CeilToInt();
+
+    /// <summary>The Steam name sits beside the RP name; without an RP name they're the same, so it's left out.</summary>
+    bool ShowSteamName => !string.IsNullOrWhiteSpace( Data?.RoleplayName )
+        && !string.Equals( Data.RoleplayName, Connection?.DisplayName, StringComparison.OrdinalIgnoreCase );
+
+    Color JobColor => Data?.CurrentJob?.GetDisplayColor() ?? Color.White;
+
+    /// <summary>The ring uses the job colour as is, like the dock's avatar.</summary>
+    string RingColor => JobColor.Hex;
+
+    /// <summary>Job text uses the colour lifted until it reads on the dark glass (civic-v2.html's onDark).</summary>
+    string JobTextColor => OnDark( JobColor ).Hex;
+
+    string Initials
+    {
+        get
+        {
+            var parts = (Data?.DisplayName ?? "?").Split( ' ', StringSplitOptions.RemoveEmptyEntries );
+            if ( parts.Length == 0 ) return "?";
+            var first = char.ToUpperInvariant( parts[0][0] );
+            return parts.Length > 1 ? $"{first}{char.ToUpperInvariant( parts[^1][0] )}" : first.ToString();
+        }
+    }
+
+    /// <summary>Moves a colour 15% toward white at a time until its relative luminance is at least 0.22 (as the mockup does).</summary>
+    static Color OnDark( Color color )
+    {
+        var r = color.r;
+        var g = color.g;
+        var b = color.b;
+
+        for ( var i = 0; i < 12 && Luminance( r, g, b ) < 0.22f; i++ )
+        {
+            r += (1f - r) * 0.15f;
+            g += (1f - g) * 0.15f;
+            b += (1f - b) * 0.15f;
+        }
+
+        return new Color( r, g, b );
+    }
+
+    static float Luminance( float r, float g, float b ) => 0.2126f * Linear( r ) + 0.7152f * Linear( g ) + 0.0722f * Linear( b );
+    static float Linear( float v ) => v <= 0.03928f ? v / 12.92f : MathF.Pow( (v + 0.055f) / 1.055f, 2.4f );
+
+    /// <summary>Their Steam player card, where the local player can mute them (games can't, since 26.12.08a).</summary>
+    void OpenPlayerCard()
+    {
+        if ( Connection is null || IsMe ) return;
+        if ( Connection.SteamId.AccountType != SteamId.AccountTypes.Individual ) return;
+        Game.Overlay.ShowPlayerCard( Connection.SteamId );
+    }
+
+    protected override int BuildHash()
+    {
+        if ( !Data.IsValid() || Connection is null ) return 0;
+        return HashCode.Combine( Data, Data.DisplayName, Connection.DisplayName, Data.JobTitle, JobColor, Ping, IsMuted, IsFriend );
+    }
+
+    // Facepunch's row options (Code/UI/ScoreboardRow.razor), same phrases and calls.
+    protected override void OnRightClick( MousePanelEvent e )
+    {
+        var connection = Connection;
+        if ( connection is null ) return;
+
+        var steamId = connection.SteamId;
+        var menu = new Sandbox.UI.Menu();
+
+        if ( steamId.AccountType == SteamId.AccountTypes.Individual )
+        {
+            menu.AddOption( "#ui.scoreboard.view_profile", "person", connection.FriendInfo.OpenInOverlay );
+        }
+
+        menu.AddOption( "#spawnmenu.utility.copy_steam_id", "content_copy", () =>
+        {
+            Clipboard.SetText( steamId.ToString() );
+            Notices.AddNotice( "copy_all", Color.Cyan, Game.Language.GetPhrase( "spawnmenu.utility.copied_steam_id", new() { { "name", connection.DisplayName } } ), 5 );
+        } );
+
+        // upstream 26.12.08a dropped the reason prompt (UIModal is gone): kick and ban go straight through, as in
+        // Facepunch's row. Superuser's !kick / !ban still take a reason.
+        if ( connection != Connection.Local && Permissions.Has( Connection.Local, Permissions.Admin ) )
+        {
+            menu.AddSeparator();
+            menu.AddOption( "#ui.scoreboard.kick", "person_remove", () => GameManager.RpcKickPlayer( connection ) );
+            menu.AddOption( "#ui.scoreboard.ban", "gavel", () => BanSystem.RpcBanPlayer( connection ) );
+        }
+
+        e.StopPropagation();
+
+        menu.Open( this, Popup.PositionMode.UnderMouse );
+    }
+}

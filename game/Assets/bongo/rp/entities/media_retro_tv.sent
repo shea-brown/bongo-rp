@@ -1,0 +1,10 @@
+{
+  "Prefab": "bongo/rp/entities/media_retro_tv.prefab",
+  "Title": "Retro TV",
+  "Description": "The old CRT set.",
+  "Category": "Media",
+  "IncludeCode": false,
+  "__references": [],
+  "__version": 0,
+  "PreviewIcon": "bongo/rp/entities/icons/media_retro_tv.png"
+}

@@ -1,0 +1,162 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: the Civic Tab scoreboard (docs/ui-design.md, docs/mockups/civic-v2.html view 2, approved by
+    2026-12-03). Shown while the "Score" action is held. Players grouped by job category in the
+    mockup's order, each row with initials ringed in the job colour (as on the dock), the RP name with
+    the Steam name smaller beside it, the job in its colour and the ping. No money column. Your own row
+    is only a slightly lighter background. Built for 100+ players: fixed max height, scrolls, names cut
+    with an ellipsis. Right-click a row for Facepunch's actions (copy Steam ID, mute, kick/ban for admins).
+    Sandbox's own scoreboard is hidden through HudElement.Scoreboard (RpHudVisibility).
+*@
+
+@if ( !IsOpen )
+    return;
+
+<root>
+    <div class="board">
+        <div class="head">
+            <div class="title">
+                <label class="server">@ServerName</label>
+                <label class="sub">@SubTitle</label>
+            </div>
+            <div class="online">
+                <label class="count">@CountText</label>
+                <label class="what">players online</label>
+            </div>
+        </div>
+
+        <div class="cols">
+            <div class="c-av"></div>
+            <label class="c-name">Player</label>
+            <label class="c-job">Job</label>
+            <label class="c-ping">Ping</label>
+            <div class="c-mute"></div>
+        </div>
+
+        <div class="body">
+            @foreach ( var group in Groups() )
+            {
+                <div class="group">
+                    <label class="cat">@group.Key</label>
+                    <label class="n">@group.Count()</label>
+                </div>
+
+                @foreach ( var data in group )
+                {
+                    <RpScoreboardRow Data="@data" />
+                }
+            }
+        </div>
+    </div>
+</root>
+
+@code
+{
+    /// <summary>Category order from the mockup; categories it doesn't know go last, by name.</summary>
+    static readonly string[] CategoryOrder = { "Government", "Services", "Commerce", "Civilian", "Criminal" };
+
+    string _mapTitle;
+
+    Player LocalPlayer => Player.FindLocalPlayer();
+
+    /// <summary>
+    /// Sandbox's Hud.IsVisible( Scoreboard ) is always false once RpHudVisibility hides their board, so ask
+    /// the player's own HUD settings and the camera / freecam / driving hide directly (as RpHud does for Vitals).
+    /// </summary>
+    bool HiddenByPlayer => ((GamePreferences.HiddenHud | (LocalPlayer?.HiddenHud ?? HudElement.None)) & HudElement.Scoreboard) != 0;
+
+    /// <summary>Held Tab, not hidden, and not while the spawn or context menu is up (Sandbox's board does the same).</summary>
+    /// <summary>Holds the board open without the key, for screenshot checks from sbox-cli's run_csharp.</summary>
+    public static bool ForceOpenForTesting
+    {
+        // turns itself off after 10 s: a static survives play restarts, and a forgotten one got stuck on screen
+        get => RealTime.Now < _forceOpenUntil;
+        set => _forceOpenUntil = value ? RealTime.Now + 10f : 0f;
+    }
+
+    static float _forceOpenUntil;
+
+    bool IsOpen => (Input.Down( "Score" ) || ForceOpenForTesting) && !HiddenByPlayer && !SpawnMenuHost.IsOpen;
+
+    static string ServerName => string.IsNullOrWhiteSpace( Networking.ServerName ) ? "bongo.game" : Networking.ServerName;
+
+    string MapTitle => !string.IsNullOrWhiteSpace( _mapTitle ) ? _mapTitle : Networking.MapName;
+    string SubTitle => string.IsNullOrWhiteSpace( MapTitle ) ? "Roleplay" : $"{MapTitle} · Roleplay";
+
+    IEnumerable<PlayerData> Players => PlayerData.All.Where( x => x.IsValid() && x.Network.Owner is not null );
+
+    string CountText
+    {
+        get
+        {
+            var count = Players.Count();
+            return Networking.MaxPlayers > 0 ? $"{count} / {Networking.MaxPlayers}" : $"{count}";
+        }
+    }
+
+    static int CategoryRank( string category )
+    {
+        var index = Array.FindIndex( CategoryOrder, x => string.Equals( x, category, StringComparison.OrdinalIgnoreCase ) );
+        return index < 0 ? CategoryOrder.Length : index;
+    }
+
+    /// <summary>Players by job category in the mockup's order, then by job order, job title and name.</summary>
+    IEnumerable<IGrouping<string, PlayerData>> Groups()
+    {
+        return Players
+            .Select( x => (Data: x, Job: x.CurrentJob, Category: CategoryOf( x.CurrentJob )) )
+            .OrderBy( x => CategoryRank( x.Category ) )
+            .ThenBy( x => x.Category, StringComparer.OrdinalIgnoreCase )
+            .ThenBy( x => x.Job?.Order ?? 0 )
+            .ThenBy( x => x.Data.JobTitle ?? "" )
+            .ThenBy( x => x.Data.DisplayName ?? "", StringComparer.OrdinalIgnoreCase )
+            .GroupBy( x => x.Category, x => x.Data );
+    }
+
+    static string CategoryOf( JobDefinition job ) => string.IsNullOrWhiteSpace( job?.Category ) ? "Civilian" : job.Category.Trim();
+
+    string _mapFetchedFor;
+
+    protected override void OnUpdate()
+    {
+        // Look the map's title up the first time the board opens (the map isn't known yet at OnClientInitialize).
+        if ( IsOpen && _mapFetchedFor != Networking.MapName )
+        {
+            _mapFetchedFor = Networking.MapName;
+            FetchMap( _mapFetchedFor );
+        }
+    }
+
+    async void FetchMap( string mapName )
+    {
+        if ( string.IsNullOrWhiteSpace( mapName ) )
+            return;
+
+        try
+        {
+            var package = await Package.FetchAsync( mapName, false );
+            if ( package is not null )
+                _mapTitle = package.Title;
+        }
+        catch ( Exception e )
+        {
+            Log.Warning( $"RpScoreboard: couldn't look up map {mapName}: {e.Message}" );
+        }
+    }
+
+    /// <summary>While open, rebuild once a second (ping) and whenever someone joins, leaves or changes job.</summary>
+    protected override int BuildHash()
+    {
+        if ( !IsOpen ) return 0;
+
+        var roster = 0;
+        foreach ( var data in Players )
+            roster = HashCode.Combine( roster, data, data.JobDefinitionPath, data.DisplayName );
+
+        return HashCode.Combine( RealTime.Now.CeilToInt(), roster, ServerName, _mapTitle, Networking.MaxPlayers );
+    }
+}

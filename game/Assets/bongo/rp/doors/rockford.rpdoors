@@ -1,0 +1,283 @@
+{
+  "Maps": [
+    "emrald.rockford",
+    "3840731227"
+  ],
+  "Areas": [
+    {
+      "Name": "Courtroom",
+      "Center": "-4412,-4852,116",
+      "Size": "96,220,200",
+      "Access": "Jobs",
+      "Jobs": "Government",
+      "Price": 0
+    },
+    {
+      "Name": "Spawn Lobby",
+      "Center": "-4725,-5160,200",
+      "Size": "1910,1260,400",
+      "Access": "Public",
+      "Jobs": null,
+      "Price": 0
+    },
+    {
+      "Name": "Town Hall",
+      "Center": "-4725,-5215,800",
+      "Size": "1910,1370,400",
+      "Access": "Jobs",
+      "Jobs": "mayor",
+      "Price": 0
+    },
+    {
+      "Name": "Police Station",
+      "Center": "-7995,-5380,-525",
+      "Size": "1930,1660,1850",
+      "Access": "Jobs",
+      "Jobs": "civil_protection, police_chief",
+      "Price": 0
+    },
+    {
+      "Name": "Hospital",
+      "Center": "0,-5510,400",
+      "Size": "2100,2160,800",
+      "Access": "Jobs",
+      "Jobs": "medic",
+      "Price": 0
+    },
+    {
+      "Name": "Car Dealership",
+      "Center": "-4640,-1115,200",
+      "Size": "3600,1750,500",
+      "Access": "Public",
+      "Jobs": null,
+      "Price": 0
+    },
+    {
+      "Name": "Gas Station (east)",
+      "Center": "850,3936,660",
+      "Size": "600,760,300",
+      "Access": "Shop",
+      "Jobs": null,
+      "Price": 0
+    },
+    {
+      "Name": "Gas Station (west)",
+      "Center": "-14450,2656,500",
+      "Size": "560,760,300",
+      "Access": "Shop",
+      "Jobs": null,
+      "Price": 0
+    },
+    {
+      "Name": "Supermarket",
+      "Center": "1128,6056,660",
+      "Size": "1300,740,320",
+      "Access": "Shop",
+      "Jobs": null,
+      "Price": 0
+    },
+    {
+      "Name": "Taco Place",
+      "Center": "568,1872,640",
+      "Size": "700,900,300",
+      "Access": "Purchasable",
+      "Jobs": null,
+      "Price": 0
+    }
+  ],
+  "NoDeliveryAreas": [
+    {
+      "Name": "Police lot",
+      "Center": "-7970,-5910,100",
+      "Size": "1860,1140,400"
+    },
+    {
+      "Name": "Tow yard",
+      "Center": "-7400,270,100",
+      "Size": "640,1660,400"
+    }
+  ],
+  "Barriers": [
+    {
+      "Name": "Police lot",
+      "Model": "pdarm",
+      "Position": "-7050,-6424,52",
+      "Access": "Jobs",
+      "Jobs": "civil_protection, police_chief",
+      "Radius": 500
+    }
+  ],
+  "MotorPools": [
+    {
+      "Name": "Police motor pool",
+      "Jobs": "civil_protection, police_chief",
+      "Vehicles": "murphy97sp_police,saba95_police",
+      "NpcPosition": "-7590,-5800,8",
+      "NpcYaw": -60,
+      "NpcClothing": [
+        "models/citizen_clothes/body/human01.clothing",
+        "models/citizen_clothes/hat/police_hat/police_hat.clothing",
+        "models/citizen_clothes/shirt/jumpsuit/blue_jumpsuit.clothing",
+        "models/citizen_clothes/vest/tactical_vest/models/tactical_vest.clothing",
+        "models/citizen_clothes/shoes/boots/black_boots.clothing"
+      ],
+      "Icon": "local_police",
+      "Bays": [
+        {
+         "Position": "-7440,-5952,8",
+         "Yaw": 180
+        },
+        {
+         "Position": "-7230,-5952,8",
+         "Yaw": 180
+        },
+        { "Position": "-7920,-5472,0", "Yaw": -90 },
+        { "Position": "-8080,-5472,0", "Yaw": -90 },
+        { "Position": "-8240,-5472,0", "Yaw": -90 },
+        { "Position": "-8400,-5472,0", "Yaw": -90 },
+        { "Position": "-8560,-6080,0", "Yaw": 0 },
+        { "Position": "-8560,-6240,0", "Yaw": 0 }
+      ],
+      "ReturnArea": {
+        "Name": "Police lot",
+        "Center": "-7970,-5910,100",
+        "Size": "1860,1140,400"
+      }
+    }
+  ],
+  "JailCells": [
+    "-7612,-5530,-1350",
+    "-7612,-5770,-1350",
+    "-7170,-5530,-1350",
+    "-7170,-5770,-1350"
+  ],
+  "Elevators": [
+    {
+      "Name": "Police",
+      "Access": "Jobs",
+      "Jobs": "civil_protection, police_chief",
+      "CarModel": null,
+      "Stops": [
+        {
+          "Name": "Ground",
+          "Center": "-7400,-5248,80",
+          "Size": "120,120,140",
+          "CarPosition": "0,0,0"
+        },
+        {
+          "Name": "Jail",
+          "Center": "-7392,-5116,-1336",
+          "Size": "120,120,140",
+          "CarPosition": "0,0,0"
+        }
+      ]
+    },
+    {
+      "Name": "Town Hall",
+      "Access": "Public",
+      "Jobs": null,
+      "CarModel": "elevator",
+      "Stops": [
+        {
+          "Name": "Lobby",
+          "Center": "-5568,-5312,124",
+          "Size": "128,128,150",
+          "CarPosition": "-5568,-5312,124"
+        },
+        {
+          "Name": "Offices",
+          "Center": "-5568,-5312,780",
+          "Size": "128,128,150",
+          "CarPosition": "-5568,-5312,780"
+        }
+      ]
+    }
+  ],
+  "GlassAreas": [
+    {
+      "Name": "Bank",
+      "Center": "-3505,-3560,300",
+      "Size": "1550,1680,600",
+      "Type": "Bulletproof",
+      "AlsoGlass": []
+    },
+    {
+      "Name": "Small Bank",
+      "Center": "-1440,4030,640",
+      "Size": "900,460,260",
+      "Type": "Bulletproof",
+      "AlsoGlass": []
+    },
+    {
+      "Name": "Hospital",
+      "Center": "0,-5510,400",
+      "Size": "2100,2160,800",
+      "Type": "Bulletproof",
+      "AlsoGlass": [
+        "materials/ocrp/urban/window3.vmat"
+      ]
+    },
+    {
+      "Name": "Fire and EMS Station",
+      "Center": "-5335,-3400,600",
+      "Size": "1850,1380,1200",
+      "Type": "Bulletproof",
+      "AlsoGlass": [
+        "materials/ocrp/urban/window3.vmat"
+      ]
+    },
+    {
+      "Name": "Gas Station (east)",
+      "Center": "850,3936,660",
+      "Size": "560,720,260",
+      "Type": "Laminated",
+      "AlsoGlass": []
+    },
+    {
+      "Name": "Gas Station (west)",
+      "Center": "-14450,2656,500",
+      "Size": "520,720,260",
+      "Type": "Laminated",
+      "AlsoGlass": []
+    }
+  ],
+  "DrugBuyerSpots": [
+    {
+      "Name": "the alley east of the town hall",
+      "Position": "-3496,-4400,8",
+      "Yaw": 0
+    },
+    {
+      "Name": "the downtown alley north of the town hall",
+      "Position": "-4304,-3120,8",
+      "Yaw": 0
+    },
+    {
+      "Name": "the back of the car dealership",
+      "Position": "-2840,-1864,0",
+      "Yaw": 0
+    },
+    {
+      "Name": "the alley behind the plateau shops",
+      "Position": "-1912,3832,536",
+      "Yaw": 0
+    },
+    {
+      "Name": "behind the east gas station",
+      "Position": "1035,4390,536",
+      "Yaw": 0
+    },
+    {
+      "Name": "behind the supermarket",
+      "Position": "2088,6888,536",
+      "Yaw": 0
+    },
+    {
+      "Name": "the alley west of the supermarket",
+      "Position": "-696,6120,536",
+      "Yaw": 0
+    }
+  ],
+  "__version": 0,
+  "__references": []
+}

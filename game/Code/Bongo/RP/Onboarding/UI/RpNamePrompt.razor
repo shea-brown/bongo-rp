@@ -1,0 +1,351 @@
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Bongo.RP.UI
+@inherits PanelComponent
+
+@*
+    bongo: the first-join RP name screen (docs/ui-design.md, "First-join RP name screen"; 2026-12-10: "a brief
+    kind of onboarding screen whenever you first join that makes you set your RP name"). Shows on its own for a
+    player with no RP name (PlayerData.NeedsNamePrompt) once they're standing in town: alive, not downed, not
+    hurt in the last few seconds, the map loaded, and no other menu open. Getting hurt or opening another menu
+    hides it until it's safe again. Confirm asks the host through the same request as the M menu's Wallet tab
+    (Player.RequestSetRpName) and closes when the name comes back; X, Esc or "Not now" closes it as a skip, and
+    it asks once more later (after RemindAfterSeconds, or on the next join). Civic glass like the ATM panel.
+    The root stays transparent (a PanelComponent's root always paints).
+*@
+
+<root class="@(Visible ? "open" : "")">
+    @if ( Visible && Data.IsValid() )
+    {
+        <div class="prompt">
+            <div class="head">
+                <i>badge</i>
+                <div class="titles">
+                    <label class="title">Pick your RP name</label>
+                    <label class="sub">Welcome to the city.</label>
+                </div>
+                <div class="grow"></div>
+                <div class="close" @onclick="@Skip"><i>close</i></div>
+            </div>
+
+            <label class="lead">Pick the name people will know you by. It shows over your head, in Tab and on what you own.</label>
+
+            <div class="entry">
+                <TextEntry @ref="NameEntry" class="name-entry" Placeholder="First Last" MaxLength="@(PlayerData.MaxRoleplayNameLength)" onsubmit="@Confirm" />
+                <div class="btn ghost random" @onclick="@Randomize"><i>casino</i><label>Random</label></div>
+            </div>
+
+            @if ( !string.IsNullOrEmpty( _status ) )
+            {
+                <label class="status">@_status</label>
+            }
+            else
+            {
+                <label class="note">@($"{PlayerData.MinRoleplayNameLength} to {PlayerData.MaxRoleplayNameLength} letters. You can change it later in the menu's Wallet tab.")</label>
+            }
+
+            <div class="keys">
+                <div class="hint"><label class="key">@MenuKey</label><label>menu</label></div>
+                <div class="hint"><label class="key">@InventoryKey</label><label>inventory</label></div>
+                <div class="hint">
+                    @if ( PhoneIsUpArrow )
+                    {
+                        <div class="key"><i>arrow_upward</i></div>
+                    }
+                    else
+                    {
+                        <label class="key">@PhoneKey</label>
+                    }
+                    <label>phone</label>
+                </div>
+            </div>
+
+            <div class="actions">
+                <div class="btn ghost" @onclick="@Skip"><label>@SkipLabel</label></div>
+                <div class="grow"></div>
+                <div class="btn primary @(Pending ? "off" : "")" @onclick="@Confirm"><label>@(Pending ? "Saving..." : "Confirm")</label></div>
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    /// <summary>After spawning, wait this long before showing, so the screen doesn't land mid-spawn.</summary>
+    const float SettleSeconds = 3f;
+
+    /// <summary>Losing health keeps (or puts) the screen away for this long.</summary>
+    const float HurtQuietSeconds = 10f;
+
+    /// <summary>A skipped screen asks once more after this long in the same session (or on the next join).</summary>
+    const float RemindAfterSeconds = 600f;
+
+    /// <summary>No answer from the host in this long: stop waiting (its notice says why).</summary>
+    const float SubmitTimeoutSeconds = 4f;
+
+    public static RpNamePrompt Current { get; private set; }
+
+    /// <summary>Wants to be on screen; it's drawn only while <see cref="Safe"/> (or forced for testing).</summary>
+    public bool IsOpen { get; private set; }
+
+    /// <summary>On screen now.</summary>
+    public bool Visible => IsOpen && (_forced || Safe);
+
+    TextEntry NameEntry;
+    string _status;
+    bool _forced;
+    bool _focusPending;
+
+    bool _shownThisSession;
+    bool _skippedThisSession;
+    RealTimeSince _sinceSkipped;
+
+    string _submitted;
+    RealTimeSince _sinceSubmit;
+
+    Player _trackedPlayer;
+    float _lastHealth;
+    RealTimeSince _sinceSpawn;
+    RealTimeSince _sinceHurt = 999f;
+
+    PlayerData Data => PlayerData.All.FirstOrDefault( x => x.IsValid() && x.IsMe );
+    Player LocalPlayer => Player.FindLocalPlayer();
+
+    bool Pending => _submitted is not null;
+
+    /// <summary>The last reminder says what closing it means; before that, it's only "later".</summary>
+    string SkipLabel => (Data?.NamePromptSkips ?? 0) >= PlayerData.MaxNamePromptSkips - 1 ? "Keep my Steam name" : "Not now";
+
+    static string KeyText( string action, string fallback ) => (Input.GetButtonOrigin( action ) ?? fallback).ToUpperInvariant();
+    string MenuKey => KeyText( "RpMenu", "M" );
+    string InventoryKey => KeyText( "Inventory", "I" );
+    string PhoneKey => KeyText( "Phone", "UP" );
+    bool PhoneIsUpArrow => PhoneKey is "UPARROW" or "UP" or "ARROWUP" or "UP ARROW";
+
+    /// <summary>Standing in town: alive, not downed, settled, not being hurt, the map in, no other menu up.</summary>
+    bool Safe
+    {
+        get
+        {
+            var player = LocalPlayer;
+            if ( !player.IsValid() || player.Health <= 0 || player.IsDowned ) return false;
+            if ( _sinceSpawn < SettleSeconds || _sinceHurt < HurtQuietSeconds ) return false;
+            if ( ClientMapLoader.Current?.IsHolding == true ) return false;
+            return !OtherMenuOpen;
+        }
+    }
+
+    static bool OtherMenuOpen =>
+        RpMenu.Current is { IsOpen: true }
+        || AtmPanel.IsAtmOpen
+        || ShopPanel.Current is { IsOpen: true }
+        || CookPanel.Current is { IsOpen: true }
+        || DealerMenu.Current is { IsOpen: true }
+        || RpInventoryScreen.Current is { IsOpen: true }
+        || RpPhone.Current is { IsOpen: true };
+
+    /// <summary>
+    /// Opens the screen now, even for a player who has a name, ignoring the safety rules (so it shows in a test).
+    /// /rpnametest show calls this; from run_csharp, <c>Bongo.RP.UI.RpNamePrompt.Current.OpenForTesting()</c>.
+    /// No static switch: nothing stays on after the test.
+    /// </summary>
+    public void OpenForTesting()
+    {
+        _forced = true;
+        Open();
+    }
+
+    /// <summary>For a test from code: puts <paramref name="name"/> in the box and confirms it, as the button does.</summary>
+    public void SubmitForTesting( string name )
+    {
+        if ( NameEntry.IsValid() ) NameEntry.Text = name;
+        Submit( name );
+    }
+
+    /// <summary>After /rpnametest reset: as if this session hadn't shown the screen yet, so it shows when safe.</summary>
+    public void ForgetSession()
+    {
+        Close();
+        _shownThisSession = false;
+        _skippedThisSession = false;
+    }
+
+    void Open()
+    {
+        IsOpen = true;
+        _shownThisSession = true;
+        _status = null;
+        _submitted = null;
+        _focusPending = true;
+        StateHasChanged();
+    }
+
+    void Close()
+    {
+        if ( !IsOpen ) return;
+
+        IsOpen = false;
+        _forced = false;
+        _submitted = null;
+        _status = null;
+        if ( InputFocus.Current is TextEntry ) InputFocus.Clear();
+        StateHasChanged();
+    }
+
+    /// <summary>X, Esc or "Not now": closes it, counted as a skip on the host (ignored there once a name is set).</summary>
+    void Skip()
+    {
+        if ( !IsOpen ) return;
+
+        Close();
+        _skippedThisSession = true;
+        _sinceSkipped = 0;
+        Data?.RequestSkipNamePrompt();
+    }
+
+    void Randomize()
+    {
+        if ( !NameEntry.IsValid() ) return;
+
+        NameEntry.Text = RpNameGenerator.Next( x => !IsTaken( x ) );
+        _status = null;
+        _focusPending = true;
+    }
+
+    void Confirm() => Submit( NameEntry?.Text );
+
+    void Submit( string text )
+    {
+        if ( Pending ) return;
+
+        // the host checks all of this again; checking here keeps the reason on the screen
+        if ( !PlayerData.TryNormalizeRoleplayName( text, out var name, out var error ) )
+        {
+            _status = string.IsNullOrWhiteSpace( text ) ? "Type a name, or press Random." : error;
+            return;
+        }
+
+        if ( IsTaken( name ) )
+        {
+            _status = "Someone in town already goes by that name.";
+            return;
+        }
+
+        var player = LocalPlayer;
+        if ( !player.IsValid() )
+        {
+            _status = "Wait until you've respawned.";
+            return;
+        }
+
+        _status = null;
+        _submitted = name;
+        _sinceSubmit = 0;
+
+        // already yours (a forced test): nothing to send, it closes on the next update
+        if ( !string.Equals( Data?.RoleplayName, name, StringComparison.Ordinal ) )
+            player.RequestSetRpName( name );
+
+        Sound.Play( "sounds/ui/ui.spawn.sound" );
+    }
+
+    /// <summary>The host's rule (PlayerData.IsRoleplayNameTaken): no one else's RP or Steam name, any case.</summary>
+    bool IsTaken( string name )
+    {
+        var me = Data;
+        return PlayerData.All.Any( x => x.IsValid() && x != me && string.Equals( x.DisplayName, name, StringComparison.OrdinalIgnoreCase ) );
+    }
+
+    protected override void OnEnabled()
+    {
+        base.OnEnabled();
+        Current = this;
+    }
+
+    protected override void OnDisabled()
+    {
+        base.OnDisabled();
+        if ( Current == this ) Current = null;
+    }
+
+    protected override void OnUpdate()
+    {
+        var data = Data;
+        if ( !data.IsValid() )
+        {
+            if ( IsOpen ) Close();
+            return;
+        }
+
+        TrackPlayer();
+
+        if ( IsOpen )
+            UpdateOpen( data );
+        else if ( data.NeedsNamePrompt && (!_shownThisSession || (_skippedThisSession && _sinceSkipped > RemindAfterSeconds)) && Safe )
+            Open();
+    }
+
+    void UpdateOpen( PlayerData data )
+    {
+        if ( _submitted is not null )
+        {
+            if ( string.Equals( data.RoleplayName, _submitted, StringComparison.OrdinalIgnoreCase ) )
+            {
+                Close();
+                return;
+            }
+
+            if ( _sinceSubmit > SubmitTimeoutSeconds )
+            {
+                _submitted = null;
+                _status = "That name didn't go through. Try another.";
+            }
+        }
+        else if ( !_forced && !string.IsNullOrWhiteSpace( data.RoleplayName ) )
+        {
+            // named some other way meanwhile (the Wallet tab, /name)
+            Close();
+            return;
+        }
+
+        if ( !Visible ) return;
+
+        if ( Input.EscapePressed )
+        {
+            Input.EscapePressed = false;
+            Skip();
+            return;
+        }
+
+        if ( _focusPending && NameEntry.IsValid() )
+        {
+            NameEntry.Focus();
+            _focusPending = false;
+        }
+    }
+
+    /// <summary>Notes a new body (spawn time) and any drop in health (hurt time).</summary>
+    void TrackPlayer()
+    {
+        var player = LocalPlayer;
+        if ( player != _trackedPlayer )
+        {
+            _trackedPlayer = player;
+            _sinceSpawn = 0;
+            _lastHealth = player.IsValid() ? player.Health : 0f;
+            return;
+        }
+
+        if ( !player.IsValid() ) return;
+
+        if ( player.Health < _lastHealth - 0.01f )
+        {
+            _sinceHurt = 0;
+            _focusPending = true;
+        }
+
+        _lastHealth = player.Health;
+    }
+
+    protected override int BuildHash() => HashCode.Combine( Visible, _status, Pending, Data?.NamePromptSkips ?? 0 );
+}

@@ -1,0 +1,145 @@
+// bongo: medkit HUD styles. Civic glass, the same tokens and spot as DownedHud's use prompt (docs/ui-design.md).
+// The root stays transparent (a PanelComponent's root always paints); the glow and the card are inner elements.
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+$medic: rgba(99, 230, 190, 0.95);
+
+MedkitHud {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    font-family: Poppins;
+    color: $text;
+    flex-direction: column;
+    align-items: center;
+
+    .glass {
+        background-color: rgba(16, 20, 28, 0.54);
+        backdrop-filter: blur(22px);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.28);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+    }
+
+    // the patient's green screen edge; opacity set from MedkitHud.OnUpdate
+    .flash {
+        position: absolute;
+        left: 0;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        opacity: 0;
+
+        .edge {
+            position: absolute;
+        }
+
+        .top {
+            left: 0;
+            right: 0;
+            top: 0;
+            height: 22%;
+            background-image: linear-gradient( to bottom, rgba(70, 230, 140, 0.55), rgba(70, 230, 140, 0) );
+        }
+
+        .bottom {
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 22%;
+            background-image: linear-gradient( to top, rgba(70, 230, 140, 0.55), rgba(70, 230, 140, 0) );
+        }
+
+        .left {
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 16%;
+            background-image: linear-gradient( to right, rgba(70, 230, 140, 0.55), rgba(70, 230, 140, 0) );
+        }
+
+        .right {
+            right: 0;
+            top: 0;
+            bottom: 0;
+            width: 16%;
+            background-image: linear-gradient( to left, rgba(70, 230, 140, 0.55), rgba(70, 230, 140, 0) );
+        }
+    }
+
+    .key {
+        min-width: 30px;
+        height: 30px;
+        padding: 0px 8px;
+        border-radius: 7px;
+        background-color: rgba(255, 255, 255, 0.92);
+        color: #12151b;
+        font-size: 14px;
+        font-weight: 700;
+        justify-content: center;
+        align-items: center;
+        text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+    }
+
+    // where DownedHud's use prompt and RpUseHint draw
+    .card {
+        position: absolute;
+        top: 588px;
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 16px 8px 9px;
+        border-radius: 12px;
+        overflow: hidden;
+        min-width: 240px;
+
+        &.busy {
+            border: 1px solid rgba(99, 230, 190, 0.6);
+        }
+
+        .text {
+            flex-direction: column;
+            padding-left: 4px;
+            gap: 3px;
+        }
+
+        .title {
+            font-size: 17px;
+            font-weight: 600;
+        }
+
+        .description {
+            font-size: 13.5px;
+            color: $dim;
+        }
+
+        .hp {
+            flex-direction: row;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .bar {
+            width: 150px;
+            height: 6px;
+            border-radius: 3px;
+            background-color: rgba(255, 255, 255, 0.16);
+            overflow: hidden;
+
+            .fill {
+                height: 100%;
+                border-radius: 3px;
+                background-color: $medic;
+            }
+        }
+
+        .num {
+            font-size: 13px;
+            font-weight: 600;
+        }
+    }
+}

@@ -1,0 +1,38 @@
+PoopSmear {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+
+    .smear {
+        position: absolute;
+        left: 0;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        pointer-events: none;
+    }
+
+    .tint {
+        position: absolute;
+        left: 0;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        background-color: rgba(70, 45, 15, 0.22);
+        pointer-events: none;
+    }
+
+    // the spit's: barely there
+    .tint.spit {
+        background-color: rgba(200, 210, 150, 0.06);
+    }
+
+    .blob {
+        position: absolute;
+        pointer-events: none;
+        background-size: contain;
+    }
+}

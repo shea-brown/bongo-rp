@@ -1,0 +1,38 @@
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Bongo.RP.UI
+@inherits PanelComponent
+
+@*
+    bongo: covers the screen on a client while ClientMapLoader holds the local player
+    because the map hasn't loaded on this machine yet, so a join shows "loading the city"
+    instead of the void (2026-12-03). Created with the RP UI in RoleplaySystem.
+*@
+
+@if ( !ShouldShow )
+    return;
+
+<root>
+    <div class="cover">
+        <div class="box">
+            <label class="title">Loading the city</label>
+            <label class="detail">@Detail</label>
+        </div>
+    </div>
+</root>
+
+@code
+{
+    bool ShouldShow => ClientMapLoader.Current?.IsHolding == true;
+
+    string Detail
+    {
+        get
+        {
+            var seconds = (int)(ClientMapLoader.Current?.HoldSeconds ?? 0f);
+            return seconds < 3 ? "Getting you in" : $"Getting you in ({seconds} s)";
+        }
+    }
+
+    protected override int BuildHash() => ShouldShow ? (int)(ClientMapLoader.Current?.HoldSeconds ?? 0f) + 1 : 0;
+}

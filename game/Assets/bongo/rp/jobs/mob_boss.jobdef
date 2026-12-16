@@ -1,0 +1,23 @@
+{
+  "Title": "Mob Boss",
+  "Description": "Leads the Red or Blue gang: you start with the smaller one and can switch once in your first two minutes (/gang red or /gang blue), then you're theirs until you leave the job. Takes a cut of gangsters' crime pay and leads the fight for the city's flags.",
+  "Category": "Criminal",
+  "AccentColor": "0.55612,0.19782,0.5907,1",
+  "Salary": 85,
+  "MaxPlayers": 1,
+  "Command": "/mobboss",
+  "Order": 50,
+  "StartingItems": [
+    "weapons/crowbar/crowbar.prefab"
+  ],
+  "Clothing": [
+    "models/citizen_clothes/hat/fedora/fedora.clothing",
+    "models/citizen_clothes/jacket/brown_leather_jacket/black_leather_jacket.clothing",
+    "models/citizen_clothes/trousers/smarttrousers/trousers.smart.clothing",
+    "models/citizen_clothes/shoes/boots/black_boots.clothing"
+  ],
+  "IsDefault": false,
+  "__version": 0,
+  "CanLockpick": false,
+  "__references": []
+}

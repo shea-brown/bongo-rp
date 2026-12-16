@@ -1,0 +1,10 @@
+{
+  "Prefab": "bongo/rp/entities/media_projector.prefab",
+  "Title": "Projector",
+  "Description": "A projector: the picture lands on whatever it faces; further away is bigger and dimmer.",
+  "Category": "Media",
+  "IncludeCode": false,
+  "__references": [],
+  "__version": 0,
+  "PreviewIcon": "bongo/rp/entities/icons/media_projector.png"
+}

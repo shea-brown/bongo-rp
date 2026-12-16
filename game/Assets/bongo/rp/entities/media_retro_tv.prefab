@@ -1,0 +1,42 @@
+{
+  "RootObject": {
+    "__guid": "15a83770-78e8-48be-ab42-11981e9e5141",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "media_retro_tv",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "MediaSpawnEntity",
+        "__guid": "d4d0d1aa-3943-4231-91d2-641f446513fa",
+        "__enabled": true,
+        "Flags": 0,
+        "Kind": "RetroTv"
+      }
+    ],
+    "Children": [],
+    "__properties": {
+      "NetworkInterpolation": true,
+      "TimeScale": 1,
+      "WantsSystemScene": true,
+      "Metadata": {}
+    },
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "MenuPath": null,
+  "MenuIcon": null,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

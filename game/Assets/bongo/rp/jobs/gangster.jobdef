@@ -1,0 +1,26 @@
+{
+  "Title": "Red Gangster",
+  "Description": "Red gang. Stand at the city's flags to take them from Blue, and defend the ones you hold, by force if needed: you're alerted when one is being taken. Turf pays every few minutes and makes drug sales pay more.",
+  "Category": "Criminal",
+  "AccentColor": "0.95,0.3,0.3,1",
+  "Salary": 55,
+  "MaxPlayers": 5,
+  "SlotShare": 0.08,
+  "SlotCap": 10,
+  "Command": "/red",
+  "Order": 40,
+  "StartingItems": [
+    "weapons/crowbar/crowbar.prefab"
+  ],
+  "Clothing": [
+    "models/citizen_clothes/hat/beanie/beanie_red.clothing",
+    "models/citizen_clothes/jumper/sleeveless_jumper/sleeveless_jumper_red.clothing",
+    "models/citizen_clothes/trousers/jeans/jeans_black.clothing",
+    "models/citizen_clothes/shoes/sneakers/sneakers.clothing",
+    "models/citizen_clothes/gloves/fingerless_gloves/fingerless_gloves.clothing"
+  ],
+  "IsDefault": false,
+  "__version": 0,
+  "CanLockpick": false,
+  "__references": []
+}

@@ -1,0 +1,286 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: the meth lab's heat gauge (docs/crime-launch-plan.md, "Built: C"; Drugs/MethLab.cs). A small Civic glass card
+    just under the crosshair while a Meth Cook (or the lab's owner) stands at a lab with a batch in it: the temperature
+    on a bar with the cooking band marked, the cook's progress, the danger gauge when it's too hot and the cold gauge
+    when it's stalling, and a line saying what to do. Officers don't get it (the tooltip and the smoke are theirs).
+    The fuller process (2026-12-14, MethLab.Process.cs) has a card per step: the three supplies ticked off as they go
+    in (and whether you're carrying each), the shake (the mix bar and how hard you're shaking against the line), the
+    flask's tilt with the pour and spill zones and how much is in the trays. Since the trays became props (2026-12-14,
+    MethTray.cs) a tray you carry or look at gets its own card: cooling (rack or not, time left), where to take it, the
+    blows on its sheet, its bags, and whether it's loose. While it shows, the use prompt is just the verb.
+    Not built from a mockup we approved. The root stays transparent (a PanelComponent's root always paints).
+*@
+
+<root>
+    @if ( Tray is { } tray )
+    {
+        <div class="lab glass @TrayClass( tray )">
+            <div class="head">
+                <i>@(tray.Cracked ? "diamond" : tray.Cold ? "ac_unit" : "local_fire_department")</i>
+                <label class="title">@TrayTitle( tray )</label>
+                <label class="temp">@TrayRight( tray )</label>
+            </div>
+
+            @if ( !tray.Cracked )
+            {
+                <div class="row">
+                    <label class="key">@(tray.OnRack ? "Rack" : "Cool")</label>
+                    <div class="bar"><div class="fill chill" style="width: @Css( tray.Cooled * 100f )%"></div></div>
+                    <label class="num">@((int)(tray.Cooled * 100f))%</label>
+                </div>
+            }
+            @if ( tray.Hits > 0 && !tray.Cracked )
+            {
+                var hps = Math.Max( 1, tray.HitsPerSheet );
+                <div class="row">
+                    <label class="key">Sheet</label>
+                    <div class="bar"><div class="fill crack" style="width: @Css( tray.Hits * 100f / hps )%"></div></div>
+                    <label class="num">@($"{tray.Hits}/{hps}")</label>
+                </div>
+            }
+
+            <label class="status">@TrayStatus( tray )</label>
+        </div>
+    }
+    else if ( Lab is { } lab )
+    {
+        <div class="lab glass @StateClass( lab )">
+            <div class="head">
+                <i>@(lab.OnFire ? "local_fire_department" : "science")</i>
+                <label class="title">@Title( lab )</label>
+                <label class="temp">@HeadRight( lab )</label>
+            </div>
+
+            @if ( lab.State is MethLabState.Empty or MethLabState.Loading )
+            {
+                @for ( var i = 0; i < DrugCatalog.MethSupplies.Length; i++ )
+                {
+                    var id = DrugCatalog.MethSupplies[i];
+                    var have = MethLab.OwnCount( LocalData, id );
+                    var inLab = lab.HasSupply( i );
+                    <div class="supply @(inLab ? "in" : have >= Need ? "have" : "missing")">
+                        <i>@(inLab ? "check_circle" : have >= Need ? "radio_button_unchecked" : "remove_circle_outline")</i>
+                        <label class="name">@ItemCatalog.TitleOf( id )</label>
+                        <label class="num">@(inLab ? "in" : have >= Need ? $"x{have}" : "none")</label>
+                    </div>
+                }
+            }
+            else if ( lab.State == MethLabState.Mixing )
+            {
+                <div class="thermo tilt">
+                    @* shaking past the line is what you want: amber where it only holds, green past the line (it reused the
+                       pour bar's red for that part, and "Good" in red confused us, 2026-12-14) *@
+                    <div class="zone hold" style="left: @Css( ShakeLine * 50f )%; width: @Css( ShakeLine * 50f )%"></div>
+                    <div class="zone good" style="left: @Css( ShakeLine * 100f )%; width: @Css( 100f - ShakeLine * 100f )%"></div>
+                    <div class="mark" style="left: @Css( Math.Clamp( Shake( lab ) * ShakeLine, 0f, 1f ) * 100f )%"></div>
+                </div>
+                <div class="row">
+                    <label class="key">Mix</label>
+                    <div class="bar"><div class="fill cook" style="width: @Css( lab.Mix * 100f )%"></div></div>
+                    <label class="num">@((int)(lab.Mix * 100f))%</label>
+                </div>
+            }
+            else if ( lab.State == MethLabState.Pouring )
+            {
+                <div class="thermo tilt">
+                    <div class="zone pour" style="left: @Css( MethLab.PourStart * 100f )%; width: @Css( (MethLab.SpillAt - MethLab.PourStart) * 100f )%"></div>
+                    <div class="zone spill" style="left: @Css( MethLab.SpillAt * 100f )%; width: @Css( (1f - MethLab.SpillAt) * 100f )%"></div>
+                    <div class="mark" style="left: @Css( lab.Tilt * 100f )%"></div>
+                </div>
+                <div class="row">
+                    <label class="key">Trays</label>
+                    <div class="bar"><div class="fill cook" style="width: @Css( Math.Clamp( lab.Poured - lab.Spilled, 0f, 1f ) * 100f )%"></div><div class="fill danger" style="width: @Css( lab.Spilled * 100f )%"></div></div>
+                    <label class="num">@((int)(lab.Poured * 100f))%</label>
+                </div>
+                @if ( lab.Spilled > 0.005f )
+                {
+                    <div class="row">
+                        <label class="key">Spilled</label>
+                        <div class="bar"><div class="fill danger" style="width: @Css( lab.Spilled * 100f )%"></div></div>
+                        <label class="num">@((int)MathF.Round( lab.Spilled * 100f ))%</label>
+                    </div>
+                }
+            }
+            else if ( !lab.OnFire && lab.Cooking )
+            {
+                <div class="thermo">
+                    <div class="band" style="left: @Css( Pos( MethLab.BandLow ) )%; width: @Css( Pos( MethLab.BandHigh ) - Pos( MethLab.BandLow ) )%"></div>
+                    <div class="mark" style="left: @Css( Pos( lab.Temperature ) )%"></div>
+                </div>
+                <div class="row">
+                    <label class="key">Cook</label>
+                    <div class="bar"><div class="fill cook" style="width: @Css( lab.Progress * 100f )%"></div></div>
+                    <label class="num">@((int)(lab.Progress * 100f))%</label>
+                </div>
+                @if ( lab.Danger > 0.01f )
+                {
+                    <div class="row">
+                        <label class="key">Danger</label>
+                        <div class="bar"><div class="fill danger" style="width: @Css( lab.Danger * 100f )%"></div></div>
+                        <label class="num">@((int)(lab.Danger * 100f))%</label>
+                    </div>
+                }
+                @if ( lab.Chill > 0.01f )
+                {
+                    <div class="row">
+                        <label class="key">Cold</label>
+                        <div class="bar"><div class="fill chill" style="width: @Css( lab.Chill * 100f )%"></div></div>
+                        <label class="num">@((int)(lab.Chill * 100f))%</label>
+                    </div>
+                }
+            }
+
+            <label class="status">@Status( lab )</label>
+        </div>
+    }
+</root>
+
+@code
+{
+    MethLab Lab => Hidden ? null : MethLab.FindLocalFocus();
+
+    MethTray Tray => Hidden ? null : MethTray.FindLocalFocus();
+
+    /// <summary>The shake bar: the line (enough) sits at 2/3 of it, half the line holds the mix.</summary>
+    const float ShakeLine = 2f / 3f;
+
+    /// <summary>How hard the lab is being shaken against the line: your own strokes if it's you, else the synced level.</summary>
+    static float Shake( MethLab lab ) => MethLab.LocalShaking == lab
+        ? MethLab.LocalShakeSpeed / MathF.Max( 10f, MethLab.ShakeSpeed )
+        : lab.ShakeLevel;
+
+    static string TrayClass( MethTray tray ) => tray.Cracked ? "done" : tray.Loose ? "hot" : "step";
+
+    static string TrayTitle( MethTray tray )
+    {
+        var pure = $"{(int)MathF.Round( tray.Purity * 100f )}% pure";
+        if ( tray.Cracked ) return $"Shards: {tray.Bags} bags, {pure}";
+        if ( tray.Cold ) return $"Cold meth tray, {pure}";
+        return $"Meth tray cooling, {pure}";
+    }
+
+    static string TrayRight( MethTray tray )
+    {
+        if ( tray.Cracked || tray.Cold ) return "";
+        var left = tray.CoolSecondsLeft;
+        return float.IsInfinity( left ) ? "-" : $"{(int)MathF.Ceiling( left )} s";
+    }
+
+    static string TrayStatus( MethTray tray )
+    {
+        var data = LocalData;
+        var cook = DrugCatalog.IsMethCook( data );
+        var loose = tray.Loose ? " Loose: anyone can take it." : "";
+
+        if ( tray.Cracked ) return "E to bag it" + loose;
+        if ( tray.ReadyToCrack ) return cook ? "E (or a crowbar) to smash it" : "Only Meth Cooks can crack it";
+        if ( tray.Cold ) return "Cold. Set it on a lab table to smash it" + loose;
+        if ( tray.OnRack ) return "On the rack. Let it cool";
+        if ( tray.OnTable && tray.CanCrackEarly ) return $"Carry it to the rack (E), or crowbar it now (-{(int)MathF.Round( tray.EarlyCrackCost * 100f )}% purity)";
+        return "Carry it to the rack: E or the physgun, let go near a shelf" + loose;
+    }
+
+    static PlayerData LocalData => Player.FindLocalPlayer()?.PlayerData;
+
+    static int Need => Math.Max( 1, MethLab.SuppliesPerBatch );
+
+    bool Hidden
+    {
+        get
+        {
+            var player = Player.FindLocalPlayer();
+            if ( !player.IsValid() || player.Health <= 0 ) return true;
+            if ( ((GamePreferences.HiddenHud | player.HiddenHud) & HudElement.Vitals) != 0 ) return true;
+            return CitySystem.IsOfficer( player.PlayerData );
+        }
+    }
+
+    static string Css( float value ) => value.ToString( "0.##", System.Globalization.CultureInfo.InvariantCulture );
+
+    /// <summary>The thermometer runs from the room to as far above the band as the band is wide, twice.</summary>
+    static float Pos( float temperature )
+    {
+        var low = MethLab.Ambient;
+        var high = MethLab.BandHigh + (MethLab.BandHigh - MethLab.BandLow) * 2f;
+        return Math.Clamp( (temperature - low) / MathF.Max( 1f, high - low ), 0f, 1f ) * 100f;
+    }
+
+    static string StateClass( MethLab lab ) => lab.State switch
+    {
+        MethLabState.Burning => "fire",
+        MethLabState.Done => "done",
+        MethLabState.Empty or MethLabState.Loading => "load",
+        MethLabState.Pouring => MethLab.SpillShare( lab.Tilt ) > 0f ? "hot" : "step",
+        MethLabState.Mixing => "step",
+        _ => lab.TooHot ? "hot" : lab.TooCold ? "cold" : "good",
+    };
+
+    /// <summary>The big number on the right: the heat while it matters, the cooling time, else nothing.</summary>
+    static string HeadRight( MethLab lab ) => lab.State switch
+    {
+        MethLabState.Cooking or MethLabState.Burning or MethLabState.Pouring => $"{(int)lab.Temperature}\u00B0F",
+        _ => "",
+    };
+
+    static string Pure( MethLab lab ) => $"{(int)MathF.Round( lab.Purity * 100f )}% pure";
+
+    static string Title( MethLab lab ) => lab.State switch
+    {
+        MethLabState.Burning => $"ON FIRE: {(int)MathF.Ceiling( lab.FuseLeft )} s",
+        MethLabState.Empty => "Meth lab: load a batch",
+        MethLabState.Loading => $"Loading: {lab.SupplyCount} of 3 in",
+        MethLabState.Mixing => "Shake it up",
+        MethLabState.Pouring => $"Pour it out, {Pure( lab )}",
+        MethLabState.Done => $"Done: {lab.BatchYield} bags, {Pure( lab )}",
+        _ => $"Cooking meth, {Pure( lab )}",
+    };
+
+    static string Status( MethLab lab )
+    {
+        switch ( lab.State )
+        {
+            case MethLabState.Burning: return "It's going to blow. Run!";
+            case MethLabState.Done: return "Press E to bag it";
+            case MethLabState.Empty:
+            case MethLabState.Loading:
+            {
+                var next = lab.NextSupply;
+                if ( next < 0 ) return "Mixing it in...";
+                var have = MethLab.OwnCount( LocalData, DrugCatalog.MethSupplies[next] ) >= Need;
+                return have ? $"E to pour in the {ItemCatalog.TitleOf( DrugCatalog.MethSupplies[next] ).ToLowerInvariant()}" : "Missing supplies: M menu, Shop, Drugs";
+            }
+            case MethLabState.Pouring:
+                if ( MethLab.SpillShare( lab.Tilt ) > 0f ) return "Spilling! Let go of E";
+                return MethLab.PourFlow( lab.Tilt ) > 0f ? "Pouring. Keep it out of the red" : "Hold E to tip the flask";
+            case MethLabState.Mixing:
+            {
+                var shake = Shake( lab );
+                if ( shake >= 1f ) return "Good, keep shaking";
+                if ( shake >= 0.5f ) return "Faster! Shake it harder";
+                return lab.Mix > 0f ? "It's settling: hold E, mouse side to side" : "Hold E and move the mouse side to side";
+            }
+        }
+
+        if ( lab.TooHot ) return "Too hot! Let go of E";
+        if ( lab.TooCold ) return lab.Progress > 0f ? "Too cold: it's stalling. Hold E to heat" : "Hold E to heat it up";
+        return lab.Heating ? "In the band. Ease off before it overshoots" : "In the band. Tap E to keep it there";
+    }
+
+    protected override int BuildHash()
+    {
+        var tray = Tray;
+        if ( tray is not null )
+            return HashCode.Combine( tray.Id, (int)(tray.Cooled * 100f), (int)MathF.Min( 99999f, tray.CoolSecondsLeft ), tray.Hits, tray.Cracked, tray.OnRack, tray.OnTable, HashCode.Combine( tray.Loose, tray.Bags, (int)(tray.Purity * 100f) ) );
+
+        var lab = Lab;
+        if ( lab is null ) return 0;
+        var cook = HashCode.Combine( lab.Id, (int)lab.Temperature, (int)(lab.Progress * 200f), (int)(lab.Danger * 100f), (int)(lab.Chill * 100f), lab.State, lab.Heating, (int)lab.FuseLeft );
+        var process = HashCode.Combine( lab.Supplies, (int)(lab.Tilt * 100f), (int)(lab.Poured * 200f), (int)(lab.Spilled * 200f), (int)(lab.Mix * 100f), (int)(Shake( lab ) * 50f), LocalData?.InventoryVersion ?? 0 );
+        return HashCode.Combine( cook, process, (int)(lab.Purity * 100f), lab.BatchYield );
+    }
+}

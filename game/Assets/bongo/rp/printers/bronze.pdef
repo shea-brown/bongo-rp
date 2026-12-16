@@ -1,0 +1,12 @@
+{
+  "Prefab": "bongo/rp/entities/money_printer.prefab",
+  "Title": "Bronze Printer",
+  "Description": "Entry-level printer that generates $25 every 20 seconds.",
+  "Price": 500,
+  "MoneyPerTick": 25,
+  "Interval": 20,
+  "MaxStoredMoney": 8000,
+  "Tint": "0.33725,0.07843,0,1",
+  "__references": [],
+  "__version": 0
+}

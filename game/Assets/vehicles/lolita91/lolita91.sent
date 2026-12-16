@@ -1,0 +1,12 @@
+{
+  "Prefab": {
+    "Path": "vehicles/lolita91/lolita91.prefab"
+  },
+  "Title": "Lolita '91",
+  "Description": "A small early-90s coupe with pop-up headlights.",
+  "Category": "Vehicle",
+  "IncludeCode": false,
+  "Developer": false,
+  "__references": [],
+  "__version": 0
+}

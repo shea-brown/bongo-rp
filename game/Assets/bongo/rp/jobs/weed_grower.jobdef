@@ -1,0 +1,25 @@
+{
+  "Title": "Weed Grower",
+  "Description": "Grow weed and sell it to the drug buyer. Buy seeds, plant pots and grow lights in the M menu (Shop, Drugs), set up behind a locked door, plant, water and harvest. Find the buyer with /dealer. Holding weed is illegal: police seize it and raid your plants.",
+  "Category": "Criminal",
+  "AccentColor": "0.4235,0.7765,0.3255,1",
+  "Salary": 40,
+  "MaxPlayers": 4,
+  "SlotShare": 0.06,
+  "SlotCap": 10,
+  "Command": "/weedgrower",
+  "Order": 42,
+  "StartingItems": [
+    "weapons/crowbar/crowbar.prefab"
+  ],
+  "Clothing": [
+    "models/citizen_clothes/hat/beanie/beanie_green.clothing",
+    "models/citizen_clothes/jacket/hoodie/hoodie.clothing",
+    "models/citizen_clothes/trousers/cargopants/brown_cargo_pants.clothing",
+    "models/citizen_clothes/shoes/sneakers/sneakers.clothing"
+  ],
+  "IsDefault": false,
+  "__version": 0,
+  "CanLockpick": false,
+  "__references": []
+}

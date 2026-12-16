@@ -1,0 +1,301 @@
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Bongo.RP.UI
+@inherits PanelComponent
+
+@*
+    bongo: a merchant shelf's panel (docs/crime-launch-plan.md, "Built: E"). E on a shelf opens it. Buyers see every
+    slot with its price, how many are left and LOW STOCK, and buy with a click (E on a stocked slot buys straight
+    away). The owner sees his slots, picks one, sets its price, takes stock back, and stocks it from a shipment crate
+    of his nearby or from his pockets. Same look as the shop panel (ShopPanel.razor.scss tokens). Walking away
+    closes it. The root stays transparent (a PanelComponent's root always paints).
+*@
+
+<root class="@(IsOpen ? "open" : "")">
+    @if ( IsOpen && Data.IsValid() && _shelf.IsValid() )
+    {
+        var mine = _shelf.IsMine;
+        var slots = _shelf.Slots;
+
+        <div class="shelf">
+            <div class="head">
+                <i>storefront</i>
+                <div class="titles">
+                    <label class="title">@(mine ? "Your shelf" : $"{_shelf.OwnerName}'s shelf")</label>
+                    <label class="sub">@Subtitle</label>
+                </div>
+                <div class="grow"></div>
+                <div class="cash">
+                    <label class="cap">Cash</label>
+                    <label class="amt">@MoneyFormatter.Format( Data.Money )</label>
+                </div>
+                <div class="close" @onclick="@Close"><i>close</i></div>
+            </div>
+
+            <div class="lines">
+                @for ( var i = 0; i < slots.Count; i++ )
+                {
+                    var index = i;
+                    var slot = slots[i];
+                    if ( !mine && slot.IsEmpty ) continue;
+
+                    var low = MerchantShelf.IsLow( slot );
+                    var selected = mine && index == _selected;
+                    <div class="line @(selected ? "selected" : "") @(slot.IsEmpty ? "empty" : "")" @onclick="@(() => Select( index ))">
+                        <ItemThumb class="thumb" Path=@(slot.IsEmpty ? null : TradeRules.Item( slot.Id )?.Thumb) />
+                        <div class="text">
+                            <label class="name">@(slot.IsEmpty ? "Empty" : ItemCatalog.TitleOf( slot.Id ))</label>
+                            <label class="desc">@_shelf.SlotName( index )@(slot.IsEmpty ? "" : $" · {slot.Count} left")@(mine && !slot.IsEmpty ? $" of {TradeRules.SlotMax}" : "")</label>
+                            @if ( low )
+                            {
+                                <label class="low">LOW STOCK</label>
+                            }
+                        </div>
+                        @if ( !slot.IsEmpty || mine )
+                        {
+                            <label class="price">@MoneyFormatter.Format( slot.Price )</label>
+                        }
+                        @if ( mine )
+                        {
+                            <div class="btn ghost @(slot.IsEmpty ? "off" : "")" @onclick="@(() => TakeBack( index ))"><label>Take back</label></div>
+                        }
+                        else
+                        {
+                            <div class="btn @(CanBuy( slot ) ? "" : "off")" @onclick="@(() => Buy( index ))"><label>Buy</label></div>
+                        }
+                    </div>
+                }
+
+                @if ( !mine && slots.All( x => x.IsEmpty ) )
+                {
+                    <label class="none">Nothing for sale right now.</label>
+                }
+
+                @if ( mine )
+                {
+                    var target = _selected >= 0 ? _shelf.SlotName( _selected ) : "the first slot that fits";
+
+                    @if ( _selected >= 0 )
+                    {
+                        <div class="price-row">
+                            <label class="cap">Price each, @_shelf.SlotName( _selected ).ToLowerInvariant()</label>
+                            <TextEntry @ref="PriceEntry" class="price-entry" Numeric="@true" Placeholder="@(MoneyFormatter.Format( _shelf.SlotAt( _selected )?.Price ?? 0 ))" />
+                            <div class="btn" @onclick="@SetPrice"><label>Set price</label></div>
+                        </div>
+                    }
+
+                    <label class="section">Stock from a shipment (into @target.ToLowerInvariant())</label>
+                    var crates = NearbyCrates();
+                    @if ( crates.Count == 0 )
+                    {
+                        <label class="none">No shipment of yours nearby. Gun dealers buy them in the M menu's Trade section; drop one on the shelf to stock it.</label>
+                    }
+                    @foreach ( var crate in crates )
+                    {
+                        var c = crate;
+                        <div class="line">
+                            <ItemThumb class="thumb" Path=@(TradeRules.Item( c.WeaponId )?.Thumb) />
+                            <div class="text">
+                                <label class="name">@c.WeaponTitle shipment</label>
+                                <label class="desc">@c.Count in the crate</label>
+                            </div>
+                            <div class="btn" @onclick="@(() => StockCrate( c ))"><label>Put on shelf</label></div>
+                        </div>
+                    }
+
+                    <label class="section">Stock from your pockets (into @target.ToLowerInvariant())</label>
+                    var pockets = Pockets();
+                    @if ( pockets.Count == 0 )
+                    {
+                        <label class="none">Nothing in your pockets to sell. Cooked food and stowed guns go here.</label>
+                    }
+                    @foreach ( var pocket in pockets )
+                    {
+                        var p = pocket;
+                        <div class="line">
+                            <ItemThumb class="thumb" Path=@(TradeRules.Item( p.Id )?.Thumb) />
+                            <div class="text">
+                                <label class="name">@ItemCatalog.TitleOf( p.Id )@(p.Count > 1 ? $" × {p.Count}" : "")</label>
+                                <label class="desc">@(p.Contraband ? "Contraband: stays flagged for the buyer" : "From your pockets")</label>
+                            </div>
+                            <div class="btn" @onclick="@(() => StockPocket( p.Slot ))"><label>Stock</label></div>
+                        </div>
+                    }
+                }
+            </div>
+
+            <div class="foot">
+                @if ( mine )
+                {
+                    <label class="note">Click a slot to choose it. Sales pay you even when you're away from the shelf; it's closed while you're offline. Stock isn't saved over a restart.</label>
+                }
+                else
+                {
+                    <label class="note">What you buy goes in your pockets (I). E on a stocked slot buys one straight away.</label>
+                }
+                <label class="key">Esc</label>
+                <label class="to-close">to close</label>
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    public static ShelfPanel Current { get; private set; }
+
+    public bool IsOpen { get; private set; }
+
+    MerchantShelf _shelf;
+    int _selected = -1;
+    TextEntry PriceEntry;
+
+    PlayerData Data => PlayerData.All.FirstOrDefault( x => x.IsValid() && x.IsMe );
+    Player LocalPlayer => Player.FindLocalPlayer();
+
+    string Subtitle => !_shelf.OwnerOnline ? "Closed: the owner is away"
+        : _shelf.IsMine ? "Stock it, set prices; anyone can buy"
+        : "Buy with a click";
+
+    /// <summary>Opens on a shelf, with a slot picked (-1 for none).</summary>
+    public void Open( MerchantShelf shelf, int slot )
+    {
+        if ( !Data.IsValid() || !shelf.IsValid() ) return;
+
+        // one window at a time
+        if ( ShopPanel.Current is { IsOpen: true } shop ) shop.Close();
+
+        _shelf = shelf;
+        _selected = shelf.IsMine ? slot : -1;
+        IsOpen = true;
+
+        if ( shelf.IsMine && !Data.HasInventorySnapshot )
+            Data.RequestInventorySnapshot();
+
+        StateHasChanged();
+    }
+
+    public void Close()
+    {
+        if ( !IsOpen ) return;
+
+        IsOpen = false;
+        _shelf = null;
+        StateHasChanged();
+    }
+
+    bool CanBuy( ShelfSlot slot ) => !slot.IsEmpty && _shelf.OwnerOnline && Data.CanAfford( slot.Price );
+
+    void Select( int index )
+    {
+        if ( !_shelf.IsValid() || !_shelf.IsMine ) return;
+        _selected = _selected == index ? -1 : index;
+        if ( PriceEntry is not null ) PriceEntry.Text = "";
+    }
+
+    void Buy( int index )
+    {
+        if ( !_shelf.IsValid() ) return;
+        _shelf.RequestBuy( index );
+    }
+
+    void TakeBack( int index )
+    {
+        if ( !_shelf.IsValid() ) return;
+        _shelf.RequestTakeBack( index );
+    }
+
+    void SetPrice()
+    {
+        if ( !_shelf.IsValid() || _selected < 0 ) return;
+
+        var text = (PriceEntry?.Text ?? "").Replace( "$", "" ).Replace( ",", "" ).Trim();
+        if ( !int.TryParse( text, out var price ) || price < 0 ) return;
+
+        _shelf.RequestSetPrice( _selected, price );
+        if ( PriceEntry is not null ) PriceEntry.Text = "";
+        Sound.Play( "sounds/ui/ui.spawn.sound" );
+    }
+
+    void StockCrate( GunShipment crate )
+    {
+        if ( !_shelf.IsValid() || !crate.IsValid() ) return;
+        _shelf.RequestStockFromCrate( crate, _selected );
+    }
+
+    void StockPocket( int pocketSlot )
+    {
+        if ( !_shelf.IsValid() ) return;
+        _shelf.RequestStockFromPocket( pocketSlot, _selected );
+    }
+
+    /// <summary>The owner's shipments within stocking reach of the shelf (Count and position are synced).</summary>
+    List<GunShipment> NearbyCrates()
+    {
+        if ( !_shelf.IsValid() || Scene is null ) return new();
+        return Scene.GetAll<GunShipment>()
+            .Where( x => x.IsValid() && x.Count > 0 && x.OwnerSteamId == _shelf.OwnerSteamId && x.WorldPosition.Distance( _shelf.WorldPosition ) <= TradeRules.StockReach )
+            .OrderBy( x => x.WorldPosition.Distance( _shelf.WorldPosition ) )
+            .ToList();
+    }
+
+    /// <summary>The owner's pockets as the host last sent them: anything the catalogue knows.</summary>
+    List<PocketItem> Pockets()
+    {
+        var list = new List<PocketItem>();
+        var data = Data;
+        if ( !data.IsValid() ) return list;
+
+        for ( var i = 0; i < PlayerData.PocketSlots; i++ )
+        {
+            var pocket = data.GetOwnPocket( i );
+            if ( pocket is not null && pocket.Count > 0 && TradeRules.Item( pocket.Id ) is not null )
+                list.Add( pocket );
+        }
+
+        return list;
+    }
+
+    protected override void OnEnabled()
+    {
+        base.OnEnabled();
+        Current = this;
+    }
+
+    protected override void OnDisabled()
+    {
+        base.OnDisabled();
+        if ( Current == this ) Current = null;
+    }
+
+    protected override void OnUpdate()
+    {
+        if ( !IsOpen ) return;
+
+        if ( Input.EscapePressed )
+        {
+            Input.EscapePressed = false;
+            Close();
+            return;
+        }
+
+        var player = LocalPlayer;
+        if ( !Data.IsValid() || !player.IsValid() || player.Health <= 0 || player.IsDowned || !_shelf.IsValid()
+            || player.WorldPosition.Distance( _shelf.WorldPosition ) > TradeRules.StockReach + 60f )
+            Close();
+    }
+
+    protected override int BuildHash()
+    {
+        if ( !IsOpen || !Data.IsValid() || !_shelf.IsValid() ) return HashCode.Combine( IsOpen );
+
+        var crates = 0;
+        if ( _shelf.IsMine )
+        {
+            foreach ( var crate in NearbyCrates() )
+                crates = HashCode.Combine( crates, crate.Id, crate.Count );
+        }
+
+        return HashCode.Combine( IsOpen, Data.Money, _shelf.StockText, _shelf.OwnerOnline, _selected, Data.InventoryVersion, crates );
+    }
+}

@@ -1,0 +1,27 @@
+{
+  "UI": false,
+  "Volume": "1",
+  "Pitch": "1",
+  "Decibels": 90,
+  "SelectionMode": "Random",
+  "Sounds": [
+    "sounds/siren/siren_hilo.vsnd"
+  ],
+  "Occlusion": true,
+  "AirAbsorption": true,
+  "Transmission": true,
+  "OcclusionRadius": 64,
+  "DistanceAttenuation": true,
+  "Distance": 6000,
+  "Falloff": [
+    { "x": 0, "y": 1, "in": 0, "out": -1.2, "mode": "Mirrored" },
+    { "x": 0.15, "y": 0.45, "in": 1.6, "out": -1.6, "mode": "Mirrored" },
+    { "x": 1, "y": 0, "in": 0, "out": 0, "mode": "Mirrored" }
+  ],
+  "DefaultMixer": {
+    "Name": "game",
+    "Id": "e2c7bd76-af44-45eb-95d2-8d9a7d494e19"
+  },
+  "__references": [],
+  "__version": 1
+}

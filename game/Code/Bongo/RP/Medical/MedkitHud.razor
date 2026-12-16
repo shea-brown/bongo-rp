@@ -1,0 +1,153 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: the medkit's HUD (MedkitSystem; docs/jobs-medic-downed.md, "Built: medkit"), Civic glass like DownedHud.
+    - The medic, medkit out: a small card where the use prompts draw: who's in front of them, their health as a bar
+      and "72 / 100", and what attack does (heal, "ready in 3 s" after a full heal, "healthy"). With nobody in front,
+      their own health and the alt-attack self-heal. A downed player in front gets DownedHud's revive prompt instead.
+    - The patient: the screen edges glow green for a moment on each heal tick (Flash, from the host). Its opacity is
+      set on the element every frame, so the HUD doesn't rebuild for it.
+    The root stays transparent (a PanelComponent root always paints, DEVELOPING.md). Created by MedkitSystem.
+*@
+
+<root>
+    <div class="flash" @ref="FlashLayer">
+        <div class="edge top"></div>
+        <div class="edge bottom"></div>
+        <div class="edge left"></div>
+        <div class="edge right"></div>
+    </div>
+
+    @if ( Card is { } card )
+    {
+        <div class="card glass @(card.Busy ? "busy" : "")">
+            @if ( !string.IsNullOrEmpty( card.Key ) )
+            {
+                <label class="key">@card.Key</label>
+            }
+            <div class="text">
+                <label class="title">@card.Title</label>
+                @if ( card.Max > 0f )
+                {
+                    <div class="hp">
+                        <div class="bar">
+                            <div class="fill" style="width: @(Math.Clamp( card.Health / card.Max, 0f, 1f ) * 100f)%"></div>
+                        </div>
+                        <label class="num">@($"{MathF.Ceiling( card.Health ):0} / {card.Max:0}")</label>
+                    </div>
+                }
+                <label class="description">@card.Description</label>
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    Panel FlashLayer { get; set; }
+
+    static float _flashAt = -100f;
+    static float _flashStrength;
+
+    /// <summary>How long one heal tick's glow takes to fade, in seconds.</summary>
+    const float FlashFade = 0.6f;
+
+    /// <summary>Our screen edges glow green (a heal tick landed on us). Called from MedkitSystem's RPC.</summary>
+    public static void Flash( float strength )
+    {
+        _flashAt = RealTime.Now;
+        _flashStrength = Math.Clamp( strength, 0f, 1f );
+    }
+
+    static float FlashNow
+    {
+        get
+        {
+            var t = RealTime.Now - _flashAt;
+            if ( t < 0f || t > FlashFade ) return 0f;
+            // quick rise, eased fall
+            var rise = Math.Clamp( t / 0.08f, 0f, 1f );
+            var fall = 1f - Math.Clamp( (t - 0.08f) / (FlashFade - 0.08f), 0f, 1f );
+            return _flashStrength * rise * fall * fall;
+        }
+    }
+
+    protected override void OnUpdate()
+    {
+        if ( FlashLayer is null || !FlashLayer.IsValid() ) return;
+
+        var opacity = FlashNow;
+        FlashLayer.Style.Opacity = opacity;
+        FlashLayer.Style.Display = opacity > 0.005f ? DisplayMode.Flex : DisplayMode.None;
+    }
+
+    sealed record CardInfo( string Key, string Title, string Description, float Health, float Max, bool Busy );
+
+    static Player Me => Player.FindLocalPlayer();
+
+    static string AttackLabel => KeyLabel( "attack1", "LMB" );
+    static string AltLabel => KeyLabel( "attack2", "RMB" );
+
+    static string KeyLabel( string action, string fallback ) => (Input.GetButtonOrigin( action ) ?? fallback).ToUpperInvariant();
+
+    static string NameOf( Player player ) => player.PlayerData?.DisplayName ?? player.RpName;
+
+    static string Seconds( float s ) => s.ToString( "0.#", System.Globalization.CultureInfo.InvariantCulture );
+
+    /// <summary>What the card shows, or null for no card.</summary>
+    static CardInfo Card
+    {
+        get
+        {
+            var me = Me;
+            if ( !me.IsValid() || me.IsDowned || me.Health <= 0f || !MedkitWeapon.Active ) return null;
+            if ( SpawnMenuHost.IsOpen ) return null;
+
+            var cooldown = MedkitSystem.CooldownLeft( me );
+            var ready = cooldown <= 0f;
+            var target = MedkitWeapon.LocalTarget;
+
+            // alt-attack wins over whoever is in front
+            if ( MedkitWeapon.LocalSelf )
+                return new CardInfo( AltLabel, "Patching yourself up", "Keep holding", me.Health, me.MaxHealth, true );
+
+            if ( target.IsValid() )
+            {
+                // DownedHud's revive prompt covers this one
+                if ( target.IsDowned ) return null;
+
+                var name = NameOf( target );
+                if ( MedkitWeapon.LocalHealing )
+                    return new CardInfo( AttackLabel, $"Healing {name}", "Keep holding", target.Health, target.MaxHealth, true );
+
+                if ( !MedkitSystem.NeedsHealing( target ) )
+                    return new CardInfo( null, $"{name} is healthy", "Nothing to patch up", target.Health, target.MaxHealth, false );
+
+                if ( !ready )
+                    return new CardInfo( null, $"Heal {name}", $"Medkit ready in {MathF.Ceiling( cooldown ):0} s", target.Health, target.MaxHealth, false );
+
+                return new CardInfo( AttackLabel, $"Heal {name}", $"Hold: +{MedkitSystem.HealAmount:0} HP every {Seconds( MedkitSystem.HealInterval )} s", target.Health, target.MaxHealth, false );
+            }
+
+            if ( MedkitSystem.SelfAmount > 0f && MedkitSystem.NeedsHealing( me ) )
+            {
+                return ready
+                    ? new CardInfo( AltLabel, "Patch yourself up", $"Hold: +{MedkitSystem.SelfAmount:0} HP every {Seconds( MedkitSystem.SelfInterval )} s", me.Health, me.MaxHealth, false )
+                    : new CardInfo( null, "Patch yourself up", $"Medkit ready in {MathF.Ceiling( cooldown ):0} s", me.Health, me.MaxHealth, false );
+            }
+
+            return new CardInfo( null, "Medkit", $"Hold {AttackLabel} on someone hurt to heal them", 0f, 0f, false );
+        }
+    }
+
+    protected override int BuildHash()
+    {
+        var card = Card;
+        if ( card is null ) return 0;
+
+        return HashCode.Combine( card.Key, card.Title, card.Description, (int)MathF.Ceiling( card.Health ), (int)card.Max, card.Busy );
+    }
+}

@@ -1,0 +1,121 @@
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Bongo.RP.UI
+@inherits PanelComponent
+
+@*
+    bongo: food on the HUD (docs/jobs-cook-and-shops.md, "Built: first slice"; simplified 2026-12-10). Nothing while
+    idle: a small Civic glass strip above the dock only while you're eating or drinking, with its progress, and a
+    smaller "Nourished" pill while a cooked dish's slow regeneration lasts ("Built: player restaurants"). No
+    fullness meter ("I don't want a whole dedicated bar for it"). For a cook near a stove, a card with the
+    city's open orders. The root stays transparent (a PanelComponent's root always paints).
+*@
+
+<root>
+    @if ( Eating is not null || Nourished )
+    {
+        <div class="stack">
+            @if ( Nourished )
+            {
+                <div class="regen glass">
+                    <i>healing</i>
+                    <label class="what">Nourished</label>
+                    <div class="bar"><div class="fill" style="width: @Css( RegenFraction * 100f )%"></div></div>
+                    <label class="left">+@((int)Data.RegenLeft)</label>
+                </div>
+            }
+
+            @if ( Eating is { } food )
+            {
+                <div class="food glass">
+                    <div class="line eating">
+                        <i>@(food.Drink ? "local_drink" : "lunch_dining")</i>
+                        <label class="what">@(food.Drink ? "Drinking" : "Eating") @food.Title</label>
+                        <div class="bar"><div class="fill" style="width: @Css( Fraction * 100f )%"></div></div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    @if ( Orders is { Count: > 0 } orders )
+    {
+        <div class="orders glass">
+            <label class="title">City orders</label>
+            @foreach ( var order in orders.Take( 3 ) )
+            {
+                <div class="order">
+                    <label class="num">#@order.Number</label>
+                    <label class="dishes">@string.Join( ", ", order.Dishes.Select( x => FoodCatalog.Recipe( x )?.Title ?? x ) )</label>
+                    <label class="time">@Math.Max( 0, (int)(order.ExpiresAt - Time.Now) )s</label>
+                </div>
+            }
+        </div>
+    }
+</root>
+
+@code
+{
+    PlayerData Data => PlayerData.All.FirstOrDefault( x => x.IsValid() && x.IsMe );
+    Player LocalPlayer => Player.FindLocalPlayer();
+
+    static string Css( float value ) => value.ToString( "0.##", System.Globalization.CultureInfo.InvariantCulture );
+
+    bool Hidden => !LocalPlayer.IsValid() || ((GamePreferences.HiddenHud | LocalPlayer.HiddenHud) & HudElement.Vitals) != 0;
+
+    /// <summary>What we're eating or drinking right now, or null (then the strip isn't drawn at all).</summary>
+    FoodItem Eating => Data.IsValid() && !Hidden && Data.IsEating ? FoodCatalog.Get( Data.EatingId ) : null;
+
+    /// <summary>A cooked dish's slow regeneration is running (synced as health left, so there's no clock to line up).</summary>
+    bool Nourished => Data.IsValid() && !Hidden && Data.IsNourished && LocalPlayer.Health > 0;
+
+    float RegenFraction => !Data.IsValid() || Data.RegenTotal <= 0f ? 0f : Math.Clamp( Data.RegenLeft / Data.RegenTotal, 0f, 1f );
+
+    // Progress on our own clock, from when the meal shows up here: the host's EatingEndsAt is in host time, which
+    // a client's Time.Now needn't match, and a mismatch would leave the bar stuck empty or full.
+    string _shownId;
+    float _shownEndsAt;
+    RealTimeSince _sinceShown;
+
+    float Fraction
+    {
+        get
+        {
+            var data = Data;
+            if ( !data.IsValid() || !data.IsEating ) return 0f;
+
+            if ( _shownId != data.EatingId || _shownEndsAt != data.EatingEndsAt )
+            {
+                _shownId = data.EatingId;
+                _shownEndsAt = data.EatingEndsAt;
+                _sinceShown = 0;
+            }
+
+            return data.EatingSeconds <= 0f ? 0f : Math.Clamp( _sinceShown / data.EatingSeconds, 0f, 1f );
+        }
+    }
+
+    /// <summary>A cook's open orders at the stove he's near.</summary>
+    List<CookStation.OrderView> Orders
+    {
+        get
+        {
+            var player = LocalPlayer;
+            if ( Hidden || !FoodCatalog.IsCook( Data ) || CookPanel.Current is { IsOpen: true } ) return null;
+
+            var station = CookStation.FindNear( player.WorldPosition, CookStation.ShiftReach );
+            return station.IsValid() ? station.OpenOrders() : null;
+        }
+    }
+
+    protected override int BuildHash()
+    {
+        var data = Data;
+        if ( !data.IsValid() ) return 0;
+
+        var orders = Orders;
+        var orderHash = orders is null ? 0 : HashCode.Combine( orders.Count, orders.FirstOrDefault()?.Number, (int)Time.Now );
+        var regen = Nourished ? HashCode.Combine( data.RegenLeft, data.RegenTotal ) : -1;
+        return HashCode.Combine( data.IsEating ? (int)(Fraction * 100f) : -1, data.EatingId, Hidden, orderHash, regen );
+    }
+}

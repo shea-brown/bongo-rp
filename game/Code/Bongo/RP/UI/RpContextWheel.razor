@@ -1,0 +1,396 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: the hold-C wheel (2026-12-03; docs/mockups/civic-v2.html view 4). Shown while C holds Sandbox's
+    context menu open, which keeps working around it: the wheel sits in the lower middle. Hover a slice, click
+    to pick. A slice with options (Emotes) swaps the ring for its submenu, with Back always at the bottom and
+    Next / Previous page when it overflows. Drop money and Give money open an amount box that stays open after
+    C is released, so it can be typed into.
+*@
+
+<root class="@(AmountOpen ? "typing" : "")">
+    <div class="wheel @(WheelOpen ? "open" : "")" @ref="_wheel" @onmousedown="@PressWheel">
+        @for ( var i = 0; i < SlotCount; i++ )
+        {
+            var item = WheelOpen ? SlotItem( i ) : null;
+            <div class="sector @SectorClass( item, i )" style="transform: rotate( @(i * SliceAngle)deg );"></div>
+        }
+
+        @for ( var i = 0; i < SlotCount; i++ )
+        {
+            var item = WheelOpen ? SlotItem( i ) : null;
+            if ( item is null ) continue;
+            <div class="petal @(i == _hover && item.Enabled ? "hover" : "") @(item.Enabled ? "" : "off")" style="@LabelStyle( i )">
+                <i>@item.Icon</i>
+                <label>@item.Title</label>
+            </div>
+        }
+
+        <div class="mid">
+            <label class="title">@MidTitle</label>
+            <label class="hint">@MidHint</label>
+        </div>
+    </div>
+
+    @if ( AmountOpen )
+    {
+        <div class="amount glass">
+            <label class="title">@(_amountForGive ? $"Give money to {_giveName}" : "Drop money")</label>
+            <TextEntry @ref="AmountEntry" class="field" Numeric="@true" Placeholder="Amount" />
+            <div class="quick">
+                @foreach ( var quick in QuickAmounts )
+                {
+                    var value = quick;
+                    <div class="q" @onclick="@(() => SetAmount( value ))">@MoneyFormatter.Format( value )</div>
+                }
+            </div>
+            <div class="buttons">
+                <div class="btn go" @onclick="@ConfirmAmount">@(_amountForGive ? "Give" : "Drop")</div>
+                <div class="btn" @onclick="@CloseAmount">Cancel</div>
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    /// <summary>One slice of the wheel.</summary>
+    public sealed class WheelItem
+    {
+        public string Title { get; init; }
+        public string Icon { get; init; }
+        public string Hint { get; init; }
+        public bool Enabled { get; init; } = true;
+        public Action OnPick { get; init; }
+        public Func<List<WheelItem>> Children { get; init; }
+    }
+
+    const int SlotCount = 8;
+    const float SliceAngle = 360f / SlotCount;
+
+    /// <summary>Ring proportions, as fractions of the wheel's half-size: inside edge, label line.</summary>
+    const float InnerFraction = 0.36f;
+    const float LabelFraction = 0.70f;
+
+    Panel _wheel;
+
+    static readonly int[] QuickAmounts = [100, 500, 1000];
+
+    /// <summary>Emotes listed for the submenu; disabled until the game has emote animations.</summary>
+    static readonly string[] EmoteNames = ["Wave", "Point", "Cheer", "Salute", "Clap", "Sit", "Dance", "Shrug", "Facepalm", "Thumbs up", "Laugh", "Bow"];
+
+    TextEntry AmountEntry;
+
+    // the submenu stack: null = main ring
+    List<WheelItem> _submenu;
+    string _submenuTitle;
+    int _page;
+    int _hover = -1;
+
+    bool _amountOpen;
+    bool _amountForGive;
+    Guid _giveTo;
+    string _giveName;
+
+    Player LocalPlayer => Player.FindLocalPlayer();
+    PlayerData Data => LocalPlayer?.PlayerData;
+
+    /// <summary>Shows the wheel without holding C, for screenshot checks from sbox-cli's run_csharp.</summary>
+    public static bool ForceOpenForTesting
+    {
+        // turns itself off after 10 s: a static survives play restarts, and a forgotten one got stuck on screen
+        get => RealTime.Now < _forceOpenUntil;
+        set => _forceOpenUntil = value ? RealTime.Now + 10f : 0f;
+    }
+
+    static float _forceOpenUntil;
+
+    bool WheelOpen => (InspectCursor.IsOpen || ForceOpenForTesting) && LocalPlayer.IsValid() && Data.IsValid() && !_amountOpen;
+    bool AmountOpen => _amountOpen && LocalPlayer.IsValid();
+
+    List<WheelItem> MainItems()
+    {
+        var player = LocalPlayer;
+        var target = player?.LookedAtPlayer();
+        var door = player?.LookedAtDoor();
+        var owned = RoleplayDoor.CountOwnedBy( Connection.Local );
+
+        List<WheelItem> items =
+        [
+            new WheelItem { Title = "Emotes", Icon = "emoji_people", Hint = "Gestures and poses", Children = EmoteItems },
+            new WheelItem { Title = "Drop money", Icon = "payments", Hint = "Drop cash in front of you", OnPick = () => OpenAmount( false, null ) },
+            new WheelItem
+            {
+                Title = "Give money", Icon = "volunteer_activism",
+                Hint = target.IsValid() ? $"To {target.RpName}" : "Look at a player first",
+                Enabled = target.IsValid(), OnPick = () => OpenAmount( true, target )
+            },
+            new WheelItem
+            {
+                Title = "Sell all doors", Icon = "sell",
+                Hint = owned > 0 ? $"You own {owned} door{(owned == 1 ? "" : "s")}" : "You don't own any doors",
+                Enabled = owned > 0, OnPick = SellAllDoors
+            },
+            new WheelItem
+            {
+                Title = door.IsValid() && door.Door.IsValid() && door.Door.IsLocked ? "Unlock door" : "Lock door",
+                Icon = door.IsValid() && door.Door.IsValid() && door.Door.IsLocked ? "lock_open" : "lock",
+                Hint = door.IsValid() ? (door.CanControlLock( player ) ? "The door you're looking at" : "Not your door") : "Look at a door first",
+                Enabled = door.IsValid() && door.CanControlLock( player ),
+                OnPick = () => door.RequestSetLocked( !door.Door.IsLocked )
+            },
+            // Food/ (docs/jobs-cook-and-shops.md): eat or drink mid-fight without opening the I screen
+            new WheelItem
+            {
+                Title = "Consume", Icon = "lunch_dining",
+                Hint = Data?.OwnHasFood() == true ? "The food or drink that best fits your missing health" : "Nothing to eat or drink in your pockets",
+                Enabled = Data?.OwnHasFood() == true && Data?.IsEating != true, OnPick = () => Data?.RequestEatBest()
+            },
+        ];
+
+        // Crime/Terror: the Terrorist's "Start attack" (null for everyone else)
+        if ( TerrorSystem.WheelItem( player ) is { } attack )
+            items.Add( attack );
+
+        // Hobo/: the Hobo's hacking cough (docs/jobs-crime-and-trade.md, "Built: Hobo extras")
+        if ( player.IsValid() && HoboExtras.IsHobo( Data ) )
+        {
+            var canCough = player.CanHoboCough;
+            items.Add( new WheelItem
+            {
+                Title = "Cough", Icon = "sick",
+                Hint = canCough ? "A nasty hacking cough everyone near you hears" : "Catch your breath first",
+                Enabled = canCough, OnPick = () => player.RequestCough( false )
+            } );
+        }
+
+        return items;
+    }
+
+    static List<WheelItem> EmoteItems() => EmoteNames
+        .Select( name => new WheelItem { Title = name, Icon = "sentiment_satisfied", Hint = "Emotes are coming soon", Enabled = false } )
+        .ToList();
+
+    /// <summary>The 8 ring slots: main items plus empties, or a submenu page with Back at the bottom and paging.</summary>
+    WheelItem SlotItem( int slot )
+    {
+        if ( _submenu is null )
+        {
+            var main = MainItems();
+            return slot < main.Count ? main[slot] : null;
+        }
+
+        // slot 4 (bottom) is always Back; the other 7 hold the page, with paging taking a slot when needed
+        if ( slot == 4 )
+            return new WheelItem { Title = "Back", Icon = "arrow_back", Hint = "Main wheel", OnPick = () => OpenSubmenu( null, null ) };
+
+        var order = new List<int> { 0, 1, 2, 3, 5, 6, 7 };
+        var position = order.IndexOf( slot );
+        var pages = PageSlices();
+        var hasPrev = _page > 0;
+        var hasNext = (_page + 1) * pages < _submenu.Count;
+
+        if ( hasPrev && position == 0 )
+            return new WheelItem { Title = "Previous page", Icon = "chevron_left", Hint = $"Page {_page} of {PageCount()}", OnPick = () => _page-- };
+
+        if ( hasNext && position == order.Count - 1 )
+            return new WheelItem { Title = "Next page", Icon = "chevron_right", Hint = $"Page {_page + 2} of {PageCount()}", OnPick = () => _page++ };
+
+        var offset = hasPrev ? position - 1 : position;
+        var index = _page * pages + offset;
+        return offset >= 0 && offset < pages && index < _submenu.Count ? _submenu[index] : null;
+    }
+
+    /// <summary>Items per submenu page: 7 slots, minus one each for Previous and Next when shown.</summary>
+    int PageSlices()
+    {
+        var hasPrev = _page > 0;
+        var slots = 7 - (hasPrev ? 1 : 0);
+        var remaining = _submenu.Count - _page * (_page == 0 ? 7 : 6);
+        return remaining > slots ? slots - 1 : slots;
+    }
+
+    int PageCount() => Math.Max( 1, (int)MathF.Ceiling( (_submenu?.Count ?? 0) / 5f ) );
+
+    string MidTitle => _hover >= 0 && SlotItem( _hover ) is { } item ? item.Title : (_submenu is null ? "Actions" : _submenuTitle);
+    string MidHint => _hover >= 0 && SlotItem( _hover ) is { } item ? item.Hint : "Click a slice";
+
+    string SectorClass( WheelItem item, int slot )
+    {
+        if ( item is null ) return "empty";
+        if ( !item.Enabled ) return "off";
+        return slot == _hover ? "hover" : "item";
+    }
+
+    static string LabelStyle( int slot )
+    {
+        var angle = (slot * SliceAngle).DegreeToRadian();
+        var x = 50f + MathF.Sin( angle ) * LabelFraction * 50f;
+        var y = 50f - MathF.Cos( angle ) * LabelFraction * 50f;
+        return $"left: {x.ToString( "0.##", System.Globalization.CultureInfo.InvariantCulture )}%; top: {y.ToString( "0.##", System.Globalization.CultureInfo.InvariantCulture )}%;";
+    }
+
+    /// <summary>
+    /// One ring sector pointing up (the slice minus a small gap, from the inside edge to the rim), drawn from
+    /// SVG once and used as every sector's mask, each rotated into place: the way Sandbox's own
+    /// BuilderRadialMenu draws its highlight wedge.
+    /// </summary>
+    static Texture _sectorMask;
+
+    static Texture SectorMask()
+    {
+        if ( _sectorMask is not null ) return _sectorMask;
+
+        const float size = 380f, c = size / 2f, outer = c - 2f, inner = c * InnerFraction, gap = 1.6f;
+        var a0 = (-90f - SliceAngle / 2f + gap).DegreeToRadian();
+        var a1 = (-90f + SliceAngle / 2f - gap).DegreeToRadian();
+        string P( float r, float a ) => $"{(c + r * MathF.Cos( a )).ToString( "0.##", System.Globalization.CultureInfo.InvariantCulture )} {(c + r * MathF.Sin( a )).ToString( "0.##", System.Globalization.CultureInfo.InvariantCulture )}";
+        var o = outer.ToString( "0.##", System.Globalization.CultureInfo.InvariantCulture );
+        var i = inner.ToString( "0.##", System.Globalization.CultureInfo.InvariantCulture );
+        var path = $"M {P( outer, a0 )} A {o} {o} 0 0 1 {P( outer, a1 )} L {P( inner, a1 )} A {i} {i} 0 0 0 {P( inner, a0 )} Z";
+        var svg = $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"380\" height=\"380\" viewBox=\"0 0 380 380\"><path d=\"{path}\" fill=\"white\"/></svg>";
+
+        _sectorMask = Texture.CreateFromSvgSource( svg, 380, 380, null );
+        return _sectorMask;
+    }
+
+    /// <summary>The slot under the mouse, from its angle around the wheel's centre; -1 in the middle or outside.</summary>
+    int HoverFromMouse()
+    {
+        if ( !_wheel.IsValid() ) return -1;
+
+        var rect = _wheel.Box.Rect;
+        var half = rect.Width * 0.5f;
+        if ( half <= 0f ) return -1;
+
+        var d = Mouse.Position - rect.Center;
+        var distance = d.Length / half;
+        if ( distance < InnerFraction || distance > 1.05f ) return -1;
+
+        var angle = MathF.Atan2( d.x, -d.y ).RadianToDegree();
+        if ( angle < 0f ) angle += 360f;
+        return (int)MathF.Round( angle / SliceAngle ) % SlotCount;
+    }
+
+    /// <summary>
+    /// bongo: picks on mouse down, with the slot worked out right then from the wheel's own mouse position (
+    /// 2026-12-13: "I cannot click on emotes or drop money or consume or anything"). A click needs down and up on the
+    /// same element, and the slices redraw as the hover moves, so clicks could be lost; a stale hover could miss too.
+    /// </summary>
+    void PressWheel( PanelEvent e )
+    {
+        if ( e is MousePanelEvent mouse && mouse.MouseButton != MouseButtons.Left ) return;
+        var slot = HoverFromLocal();
+        Pick( slot >= 0 ? slot : _hover );
+    }
+
+    /// <summary>The slot under the mouse from the wheel panel's own coordinates; -1 in the middle or outside.</summary>
+    int HoverFromLocal()
+    {
+        if ( !_wheel.IsValid() ) return -1;
+        var size = _wheel.Box.Rect.Size / _wheel.ScaleToScreen;
+        var half = size.x * 0.5f;
+        if ( half <= 0f ) return -1;
+
+        var d = _wheel.MousePosition - size * 0.5f;
+        var distance = d.Length / half;
+        if ( distance < InnerFraction || distance > 1.05f ) return -1;
+
+        var angle = MathF.Atan2( d.x, -d.y ).RadianToDegree();
+        if ( angle < 0f ) angle += 360f;
+        return (int)MathF.Round( angle / SliceAngle ) % SlotCount;
+    }
+
+    void Pick( int slot )
+    {
+        if ( slot < 0 || !WheelOpen ) return;
+        var item = SlotItem( slot );
+        if ( item is null || !item.Enabled ) return;
+
+        if ( item.Children is not null )
+        {
+            OpenSubmenu( item.Title, item.Children() );
+            return;
+        }
+
+        item.OnPick?.Invoke();
+    }
+
+    void OpenSubmenu( string title, List<WheelItem> items )
+    {
+        _submenu = items;
+        _submenuTitle = title;
+        _page = 0;
+        _hover = -1;
+    }
+
+    void OpenAmount( bool give, Player target )
+    {
+        _amountOpen = true;
+        _amountForGive = give;
+        _giveTo = target?.Network.Owner?.Id ?? Guid.Empty;
+        _giveName = target?.RpName;
+    }
+
+    void SetAmount( int value )
+    {
+        if ( AmountEntry is not null ) AmountEntry.Text = value.ToString();
+    }
+
+    void ConfirmAmount()
+    {
+        var player = LocalPlayer;
+        if ( player.IsValid() && int.TryParse( AmountEntry?.Text, out var amount ) && amount > 0 )
+        {
+            if ( _amountForGive ) player.RequestGiveMoney( _giveTo, amount );
+            else player.RequestDropMoney( amount );
+        }
+
+        CloseAmount();
+    }
+
+    void CloseAmount()
+    {
+        _amountOpen = false;
+        if ( AmountEntry is not null ) AmountEntry.Text = "";
+    }
+
+    void SellAllDoors()
+    {
+        LocalPlayer?.RequestSellAllDoors();
+    }
+
+    protected override void OnUpdate()
+    {
+        _hover = WheelOpen ? HoverFromMouse() : -1;
+
+        if ( _wheel.IsValid() )
+        {
+            var mask = SectorMask();
+            foreach ( var child in _wheel.Children )
+            {
+                if ( child.HasClass( "sector" ) && child.Style.MaskImage != mask )
+                    child.Style.MaskImage = mask;
+            }
+        }
+
+        if ( !InspectCursor.IsOpen && _submenu is not null && !_amountOpen )
+            OpenSubmenu( null, null );
+
+        if ( _amountOpen && Input.EscapePressed )
+        {
+            Input.EscapePressed = false;
+            CloseAmount();
+        }
+    }
+
+    protected override int BuildHash()
+    {
+        if ( !WheelOpen && !AmountOpen ) return 0;
+        var player = LocalPlayer;
+        return HashCode.Combine( WheelOpen, AmountOpen, _submenu, _page, _hover, player?.LookTarget(), Data?.Money, RoleplayDoor.CountOwnedBy( Connection.Local ) );
+    }
+}

@@ -1,0 +1,25 @@
+{
+  "Title": "Cook",
+  "Description": "Cook food that heals more than shop snacks and sell it. Cook at the taco place, or buy your own cooking station and supply crates in the M menu (Shop, Cooking) and set up anywhere.",
+  "Category": "Services",
+  "AccentColor": "0.9843,0.7451,0.3098,1",
+  "Salary": 40,
+  "MaxPlayers": 4,
+  "SlotShare": 0.06,
+  "SlotCap": 8,
+  "Command": "/cook",
+  "Order": 80,
+  "StartingItems": [
+    "weapons/crowbar/crowbar.prefab"
+  ],
+  "Clothing": [
+    "models/citizen_clothes/hat/chefs_hat/chefs_hat.clothing",
+    "models/citizen_clothes/shirt/chef_shirt/chef_shirt.clothing",
+    "models/citizen_clothes/trousers/loosetrousers/loose_trousers.clothing",
+    "models/citizen_clothes/shoes/boots/black_boots.clothing"
+  ],
+  "IsDefault": false,
+  "__version": 0,
+  "CanLockpick": false,
+  "__references": []
+}

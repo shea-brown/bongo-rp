@@ -1,0 +1,12 @@
+{
+  "Prefab": {
+    "Path": "vehicles/jdm99/jdm99.prefab"
+  },
+  "Title": "JDM Sport '99",
+  "Description": "A late-90s Japanese sports coupe.",
+  "Category": "Vehicle",
+  "IncludeCode": false,
+  "Developer": false,
+  "__references": [],
+  "__version": 0
+}

@@ -1,0 +1,205 @@
+@using Sandbox;
+@namespace Bongo.RP.UI
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: the ATM (docs/banking.md), opened by pressing an ATM or a register on the bank's teller line
+    (BankTerminal). Civic style like the M menu: Poppins, see-through frosted glass, rounded corners. Shows
+    the bank balance (only here and on the HUD's bank line; the phone may show it later) and the cash on
+    hand; deposit or withdraw with quick amounts or a custom one. The host checks you're at a terminal, so
+    walking away closes it. The root stays transparent (a PanelComponent's root always paints).
+*@
+
+<root class="@(IsOpen ? "open" : "")">
+    @if ( IsOpen && Data.IsValid() )
+    {
+        <div class="atm">
+            <div class="head">
+                <i>@(IsTeller ? "account_balance" : "local_atm")</i>
+                <label class="title">@(IsTeller ? "Bank teller" : "ATM")</label>
+                <div class="grow"></div>
+                <div class="close" @onclick="@Close"><i>close</i></div>
+            </div>
+
+            <div class="balances">
+                <div class="bal">
+                    <label class="cap">Bank balance</label>
+                    <label class="amt bank">@BankText</label>
+                </div>
+                <div class="bal">
+                    <label class="cap">Cash on hand</label>
+                    <label class="amt">@MoneyFormatter.Format( Data.Money )</label>
+                </div>
+            </div>
+
+            <div class="modes">
+                <div class="mode @(Deposit ? "active" : "")" @onclick="@(() => SetMode( true ))"><label>Deposit</label></div>
+                <div class="mode @(!Deposit ? "active" : "")" @onclick="@(() => SetMode( false ))"><label>Withdraw</label></div>
+            </div>
+
+            <div class="quick">
+                @foreach ( var amount in QuickAmounts )
+                {
+                    <div class="btn ghost @(amount <= Available ? "" : "off")" @onclick="@(() => Send( amount ))"><label>@MoneyFormatter.Format( amount )</label></div>
+                }
+                <div class="btn ghost @(Available > 0 ? "" : "off")" @onclick="@(() => Send( Available ))"><label>All</label></div>
+            </div>
+
+            <div class="custom">
+                <TextEntry @ref="AmountEntry" class="amount-entry" Numeric="@true" Placeholder="Other amount" />
+                <div class="btn" @onclick="@SendCustom"><label>@(Deposit ? "Deposit" : "Withdraw")</label></div>
+            </div>
+
+            @if ( !string.IsNullOrEmpty( _status ) )
+            {
+                <label class="status">@_status</label>
+            }
+
+            <label class="note">@InterestNote</label>
+
+            <div class="foot">
+                <label class="key">Esc</label>
+                <label>to close</label>
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    /// <summary>Walking further than this from the terminal closes the panel (the host accepts up to BankSystem.UseReach).</summary>
+    const float CloseDistance = 190f;
+
+    static readonly int[] QuickAmounts = [100, 500, 1000, 5000];
+
+    public static AtmPanel Current { get; private set; }
+
+    /// <summary>For the HUD's bank line: it shows while an ATM is open.</summary>
+    public static bool IsAtmOpen => Current is { IsOpen: true };
+
+    public bool IsOpen { get; private set; }
+
+    BankTerminal _terminal;
+    bool Deposit = true;
+    string _status;
+    TextEntry AmountEntry;
+
+    PlayerData Data => PlayerData.All.FirstOrDefault( x => x.IsValid() && x.IsMe );
+    Player LocalPlayer => Player.FindLocalPlayer();
+
+    bool IsTeller => _terminal.IsValid() && _terminal.IsTeller;
+    int Bank => Math.Max( 0, Data?.LocalBankBalance ?? 0 );
+    string BankText => (Data?.LocalBankBalance ?? -1) < 0 ? "..." : MoneyFormatter.Format( Bank );
+    int Available => Deposit ? Math.Max( 0, Data?.Money ?? 0 ) : Bank;
+
+    string InterestNote
+    {
+        get
+        {
+            var rate = BankSystem.InterestRatePerHour;
+            var saved = rate > 0f && BankSystem.InterestCapPerHour > 0
+                ? $"Savings earn {rate:0.##}% an hour while you're in town, up to {MoneyFormatter.Format( BankSystem.InterestCapPerHour )} an hour. "
+                : "";
+            return $"{saved}Cash you carry can be stolen, and you drop {BankSystem.DeathCashDropPercent}% of it when you die.";
+        }
+    }
+
+    public void Open( BankTerminal terminal )
+    {
+        if ( !Data.IsValid() || !terminal.IsValid() ) return;
+
+        _terminal = terminal;
+        _status = null;
+        IsOpen = true;
+        Data.RequestBankBalance();
+        StateHasChanged();
+    }
+
+    public void Close()
+    {
+        if ( !IsOpen ) return;
+
+        IsOpen = false;
+        _terminal = null;
+        StateHasChanged();
+    }
+
+    void SetMode( bool deposit )
+    {
+        Deposit = deposit;
+        _status = null;
+    }
+
+    void Send( int amount )
+    {
+        if ( amount <= 0 )
+        {
+            _status = Deposit ? "You have no cash to deposit." : "There's nothing to withdraw.";
+            return;
+        }
+
+        if ( amount > Available )
+        {
+            _status = Deposit ? "You don't have that much cash." : "You don't have that much in the bank.";
+            return;
+        }
+
+        var player = LocalPlayer;
+        if ( !player.IsValid() ) return;
+
+        // the balances above update when the host answers; a refusal comes back as a notice
+        player.RequestBankTransaction( Deposit, amount );
+        _status = null;
+        Sound.Play( "sounds/ui/ui.spawn.sound" );
+    }
+
+    void SendCustom()
+    {
+        var text = (AmountEntry?.Text ?? "").Replace( "$", "" ).Replace( ",", "" ).Trim();
+        if ( !int.TryParse( text, out var amount ) || amount <= 0 )
+        {
+            _status = "Enter a whole dollar amount.";
+            return;
+        }
+
+        Send( amount );
+        if ( AmountEntry is not null ) AmountEntry.Text = "";
+    }
+
+    protected override void OnEnabled()
+    {
+        base.OnEnabled();
+        Current = this;
+    }
+
+    protected override void OnDisabled()
+    {
+        base.OnDisabled();
+        if ( Current == this ) Current = null;
+    }
+
+    protected override void OnUpdate()
+    {
+        if ( !IsOpen ) return;
+
+        if ( Input.EscapePressed )
+        {
+            Input.EscapePressed = false;
+            Close();
+            return;
+        }
+
+        var player = LocalPlayer;
+        if ( !Data.IsValid() || !player.IsValid() || player.Health <= 0 || player.IsDowned || !_terminal.IsValid()
+            || player.WorldPosition.Distance( _terminal.WorldPosition ) > CloseDistance )
+            Close();
+    }
+
+    protected override int BuildHash()
+    {
+        if ( !IsOpen || !Data.IsValid() ) return HashCode.Combine( IsOpen );
+
+        return HashCode.Combine( IsOpen, Data.Money, Data.LocalBankBalance, Deposit, _status, IsTeller, BankSystem.InterestRatePerHour, BankSystem.DeathCashDropPercent );
+    }
+}

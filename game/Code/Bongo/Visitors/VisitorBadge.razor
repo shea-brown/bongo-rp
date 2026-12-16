@@ -1,0 +1,30 @@
+@using Sandbox;
+@namespace Bongo.Visitors
+@using Sandbox.UI;
+@inherits PanelComponent
+
+@*
+    bongo: a small badge, top left, while a staff member plays as a visitor (/visitor or the M menu),
+    so they don't forget they've lost the sandbox. Created by VisitorRules on every client, on its own
+    ScreenPanel. The root stays transparent (a PanelComponent's root always paints); only the badge is styled.
+*@
+
+@if ( !ShouldShow )
+    return;
+
+<root>
+    <div class="badge">
+        <i>person_off</i>
+        <label class="t">PLAYER VIEW</label>
+        <label class="h">/visitor to stop</label>
+    </div>
+</root>
+
+@code
+{
+    PlayerData Data => PlayerData.All.FirstOrDefault( x => x.IsValid() && x.IsMe );
+
+    bool ShouldShow => Data.IsValid() && Data.PlayingAsVisitor;
+
+    protected override int BuildHash() => HashCode.Combine( ShouldShow );
+}

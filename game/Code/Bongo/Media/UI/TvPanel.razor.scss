@@ -1,0 +1,365 @@
+// bongo: the TV panel (docs/media-radios-tvs.md, "Built: TVs"). The radio panel's tokens and pieces (MediaPanel.razor.scss):
+// Poppins, see-through frosted glass, rounded corners. Sizes are at 1080p; the screen panel scales them. The root stays
+// transparent: a PanelComponent's root always paints.
+
+$text: #f5f7fa;
+$dim: rgba(236, 241, 248, 0.66);
+$faint: rgba(236, 241, 248, 0.42);
+$line: rgba(255, 255, 255, 0.14);
+$cash: #6ff0b0;
+$hp: #ff6170;
+$ink: #11141a;
+$tile: rgba(255, 255, 255, 0.05);
+$tile-line: rgba(255, 255, 255, 0.08);
+
+TvPanel {
+    position: absolute;
+    left: 0px;
+    top: 0px;
+    right: 0px;
+    bottom: 0px;
+    pointer-events: none;
+    font-family: Poppins;
+    color: $text;
+    justify-content: center;
+    align-items: center;
+
+    &.open {
+        pointer-events: all;
+    }
+
+    // from the hold-C context menu (MediaContextDock): on the left, and only the panel takes the mouse, so the rest of
+    // the screen stays the context menu's
+    &.open.docked {
+        pointer-events: none;
+        justify-content: flex-start;
+        padding-left: 28px;
+    }
+
+    .tv {
+        width: 560px;
+        max-height: 820px;
+        flex-direction: column;
+        gap: 10px;
+        padding: 18px 22px 16px 22px;
+        border-radius: 16px;
+        background-color: rgba(14, 18, 26, 0.8);
+        backdrop-filter: blur(30px);
+        border: 1px solid $line;
+        box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.28);
+        text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.45);
+        pointer-events: all;
+    }
+
+    .grow {
+        flex-grow: 1;
+    }
+
+    .head {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        flex-shrink: 0;
+
+        > i {
+            font-size: 26px;
+            color: $cash;
+        }
+
+        .titles {
+            flex-direction: column;
+
+            .title {
+                font-size: 21px;
+                font-weight: 600;
+            }
+
+            .sub {
+                font-size: 13px;
+                color: $dim;
+            }
+        }
+
+        .close {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+
+            i {
+                font-size: 20px;
+                color: $dim;
+            }
+
+            &:hover {
+                background-color: rgba(255, 255, 255, 0.1);
+            }
+        }
+    }
+
+    .now {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        background-color: $tile;
+        border: 1px solid $tile-line;
+        flex-shrink: 0;
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 5px;
+            flex-shrink: 0;
+            background-color: rgba(255, 255, 255, 0.25);
+        }
+
+        &.on {
+            background-color: rgba(111, 240, 176, 0.08);
+            border: 1px solid rgba(111, 240, 176, 0.22);
+
+            .dot {
+                background-color: $cash;
+            }
+        }
+
+        .text {
+            flex-direction: column;
+            flex-grow: 1;
+            flex-shrink: 1;
+            min-width: 0px;
+
+            .cap {
+                font-size: 12px;
+                color: $dim;
+            }
+
+            .name {
+                font-size: 17px;
+                font-weight: 600;
+            }
+
+            .by {
+                font-size: 12px;
+                color: $faint;
+            }
+        }
+    }
+
+    .watch-row {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        flex-shrink: 0;
+
+        .watch-note {
+            font-size: 13px;
+            color: $dim;
+            flex-grow: 1;
+            flex-shrink: 1;
+            min-width: 0px;
+        }
+    }
+
+    .controls,
+    .mine {
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+
+        // "Viewing and control" (2026-12-10): the screens-at-once row's words
+        .mine-note {
+            font-size: 12px;
+            color: $faint;
+        }
+
+        // "Who can change it": three buttons, wrapping if a label runs long
+        &.access {
+            flex-wrap: wrap;
+        }
+    }
+
+    .section-row {
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+
+        .section-note {
+            font-size: 12px;
+            color: $faint;
+            margin-top: 4px;
+        }
+
+        .pct {
+            font-size: 13px;
+            font-weight: 600;
+            margin-top: 4px;
+        }
+    }
+
+    .section {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: $dim;
+        margin-top: 4px;
+        flex-shrink: 0;
+    }
+
+    .volume {
+        flex-direction: row;
+        gap: 4px;
+        height: 22px;
+        flex-shrink: 0;
+
+        .cell {
+            flex-grow: 1;
+            border-radius: 5px;
+            background-color: rgba(255, 255, 255, 0.08);
+            border: 1px solid $tile-line;
+            cursor: pointer;
+
+            &.on {
+                background-color: rgba(255, 255, 255, 0.85);
+            }
+
+            &:hover {
+                border: 1px solid rgba(255, 255, 255, 0.5);
+            }
+        }
+    }
+
+    .link {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+
+        .link-entry {
+            flex-grow: 1;
+            height: 38px;
+            padding: 0px 12px;
+            border-radius: 8px;
+            background-color: rgba(255, 255, 255, 0.08);
+            border: 1px solid $tile-line;
+            font-size: 14px;
+            color: $text;
+            align-items: center;
+        }
+    }
+
+    .hint {
+        font-size: 12px;
+        color: $faint;
+    }
+
+    .error {
+        font-size: 12.5px;
+        color: $hp;
+    }
+
+    .note {
+        font-size: 13.5px;
+        color: $dim;
+        padding: 4px 2px;
+    }
+
+    .status {
+        font-size: 13px;
+        padding: 6px 10px;
+        border-radius: 8px;
+
+        &.ok {
+            color: $cash;
+            background-color: rgba(111, 240, 176, 0.08);
+        }
+
+        &.bad {
+            color: $hp;
+            background-color: rgba(255, 97, 112, 0.08);
+        }
+    }
+
+    .btn {
+        flex-direction: row;
+        flex-shrink: 0;
+        justify-content: center;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 16px;
+        border-radius: 8px;
+        background-color: white;
+        color: $ink;
+        font-size: 14px;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+        text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+
+        i {
+            font-size: 18px;
+        }
+
+        &:hover { background-color: #dfe4ec; }
+
+        &.ghost {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: $text;
+
+            &:hover { background-color: rgba(255, 255, 255, 0.18); }
+        }
+
+        &.small {
+            padding: 5px 10px;
+            font-size: 12.5px;
+
+            i {
+                font-size: 16px;
+            }
+        }
+    }
+
+    .foot {
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+        font-size: 12.5px;
+        color: $dim;
+        flex-shrink: 0;
+        margin-top: 2px;
+
+        .key {
+            min-width: 22px;
+            height: 22px;
+            padding: 0px 6px;
+            border-radius: 6px;
+            background-color: rgba(255, 255, 255, 0.92);
+            color: #12151b;
+            font-size: 12px;
+            font-weight: 700;
+            justify-content: center;
+            align-items: center;
+            text-shadow: 0px 0px 0px rgba(0, 0, 0, 0);
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+
+        // the note wraps in the spare width; the keys and "to close" keep their size (the shop footer fix, 2026-12-10)
+        .note {
+            font-size: 12.5px;
+            padding: 0px;
+            flex-grow: 1;
+            flex-shrink: 1;
+            min-width: 0px;
+        }
+
+        .to-close {
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+    }
+}

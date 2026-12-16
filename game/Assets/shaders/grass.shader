@@ -1,0 +1,155 @@
+// grass: a standalone module, the whole shader for Borealis.Vulkan (docs/reference/borealis-standalone-modules.md).
+// HEADER: DevShader = true;
+// HEADER: Description = "Procedural grass blades, generated on the GPU from an instance buffer";
+
+#include "sbox/pass.slangh"
+
+Mode( Forward );
+Mode( Depth, S_MODE_DEPTH );
+Mode( ToolsShadingComplexity, "tools_shading_complexity.shader" );
+#include "common/features.hlsl"
+
+#include "common/shared.hlsl"
+#include "grass_shared.fxc"
+
+StructuredBuffer<GrassBlade> GrassBlades < Attribute( "GrassBlades" ); >;
+
+struct PixelInput
+{
+	#include "common/pixelinput.hlsl"
+
+	// x = height along the blade (0 at root, 1 at tip), y = per-blade tint jitter
+	float2 vBladeCoords : TEXCOORD8;
+};
+
+// The draw supplies no vertex buffer; every position comes from SV_VertexID. The stub keeps
+// the shader system's vertex plumbing happy.
+struct VS_INPUT
+{
+	float3 pos : POSITION < Semantic( None ); >;
+};
+
+#if ( PROGRAM == VFX_PROGRAM_VS )
+float GrassBladeCurve < Attribute( "GrassBladeCurve" ); Default( 0.25 ); >;
+float GrassAlignToGround < Attribute( "GrassAlignToGround" ); Default( 0.35 ); >;
+float GrassNormalUpBias < Attribute( "GrassNormalUpBias" ); Default( 0.6 ); >;
+
+float2 GrassWindDirection < Attribute( "GrassWindDirection" ); Default2( 1, 0.35 ); >;
+float GrassWindStrength < Attribute( "GrassWindStrength" ); Default( 0.35 ); >;
+float GrassWindSpeed < Attribute( "GrassWindSpeed" ); Default( 1.6 ); >;
+float GrassWindWaveScale < Attribute( "GrassWindWaveScale" ); Default( 0.0016 ); >;
+float GrassTime < Attribute( "GrassTime" ); Default( 0 ); >;
+
+[shader( "vertex" )] PixelInput MainVs( uint vertexId : SV_VertexID, uint instanceId : SV_InstanceID )
+{
+	GrassBlade blade = GrassBlades[instanceId];
+
+	// Unpack the triangle list back into a triangle strip. Odd triangles swap their first
+	// two corners so the winding stays consistent along the blade.
+	uint tri = vertexId / 3;
+	uint corner = vertexId % 3;
+	uint local = corner;
+	if ( tri & 1 )
+		local = ( corner == 0 ) ? 1 : ( ( corner == 1 ) ? 0 : 2 );
+
+	uint stripIndex = tri + local;
+
+	uint segment = stripIndex >> 1;
+	bool isTip = ( stripIndex == GRASS_BLADE_STRIP_VERTS - 1 );
+	float side = isTip ? 0.0 : ( ( stripIndex & 1 ) ? 1.0 : -1.0 );
+	float t = (float)segment / (float)GRASS_BLADE_SEGMENTS;
+
+	float3 up = normalize( lerp( float3( 0, 0, 1 ), blade.Normal, GrassAlignToGround ) );
+	float3 forward = normalize( float3( cos( blade.Yaw ), sin( blade.Yaw ), 0 ) - up * dot( float3( cos( blade.Yaw ), sin( blade.Yaw ), 0 ), up ) );
+	float3 right = normalize( cross( up, forward ) );
+
+	// Travelling wave, so a field ripples rather than every blade swaying in lockstep.
+	float2 windDir = normalize( GrassWindDirection + 1e-6 );
+	float phase = GrassTime * GrassWindSpeed + blade.Phase * 6.28318531 + dot( blade.Position.xy, windDir ) * GrassWindWaveScale;
+	float wind = sin( phase ) * 0.7 + sin( phase * 2.3 + 1.7 ) * 0.3;
+
+	// Quadratic in t keeps the root planted while the tip carries the whole deflection. Clamped
+	// because rise below is only meaningful for |bend| <= 1 - past that the blade stops being a
+	// bent blade and becomes a long sliver flung sideways, which is both wrong and a source of
+	// near-plane interpolation blowups when one lands in front of the camera.
+	float bendAmount = clamp( ( GrassBladeCurve + wind * GrassWindStrength ) * t * t, -1.0, 1.0 );
+
+	// Bending costs the blade height, otherwise it visibly stretches as it leans over.
+	float rise = sqrt( saturate( 1.0 - bendAmount * bendAmount ) );
+
+	float width = blade.Width * saturate( 1.0 - t * t );
+
+	float3 positionWs = blade.Position;
+	positionWs += up * ( blade.Height * t * rise );
+	positionWs += forward * ( blade.Height * bendAmount );
+	positionWs += right * ( side * width * 0.5 );
+
+	// Tangent runs up the blade, following the same bend the position took.
+	float3 tangent = normalize( up * rise + forward * ( 2.0 * bendAmount ) );
+	float3 faceNormal = normalize( cross( right, tangent ) );
+	float3 normalWs = normalize( lerp( faceNormal, float3( 0, 0, 1 ), GrassNormalUpBias ) );
+
+	PixelInput o = (PixelInput)0;
+
+	o.vPositionWs = positionWs - g_vHighPrecisionLightingOffsetWs.xyz;
+	o.vPositionPs = Position3WsToPs( positionWs );
+	o.vNormalWs = normalWs;
+	o.vTextureCoords = float4( side * 0.5 + 0.5, t, 0, 0 );
+	o.vVertexColor = float4( 1, 1, 1, 1 );
+	o.vBladeCoords = float2( t, blade.Tint );
+
+	#if ( PS_INPUT_HAS_TANGENT_BASIS )
+		o.vTangentUWs = right;
+		o.vTangentVWs = tangent;
+	#endif
+
+	return o;
+}
+
+#endif // VS
+
+#if ( PROGRAM == VFX_PROGRAM_PS )
+	#define CUSTOM_MATERIAL_INPUTS 1
+	#include "common/pixel.hlsl"
+
+	// Blades are single-sided geometry viewed from every angle, so backfaces must render.
+    RenderState(CullMode, NONE);
+
+	#include "grass_lighting.fxc"
+
+	float3 GrassRootColor < Attribute( "GrassRootColor" ); Default3( 0.11, 0.20, 0.06 ); >;
+	float3 GrassTipColor < Attribute( "GrassTipColor" ); Default3( 0.42, 0.58, 0.18 ); >;
+	float GrassColorVariation < Attribute( "GrassColorVariation" ); Default( 0.25 ); >;
+	float GrassRootOcclusion < Attribute( "GrassRootOcclusion" ); Default( 0.4 ); >;
+	float GrassTransmission < Attribute( "GrassTransmission" ); Default( 0.5 ); >;
+
+	[shader( "pixel" )] float4 MainPs( PixelInput i ) : SV_Target0
+	{
+		// Saturated rather than used raw: a blade clipping the near plane makes perspective-correct
+		// interpolation push these well outside 0..1, and tint feeds a multiplier on albedo, so an
+		// out-of-range value there shows up as a blown-out white pixel.
+		float t = saturate( i.vBladeCoords.x );
+		float tint = saturate( i.vBladeCoords.y );
+
+		float3 albedo = lerp( GrassRootColor, GrassTipColor, t );
+		albedo *= lerp( 1.0 - GrassColorVariation, 1.0 + GrassColorVariation, tint );
+
+		float3 normalWs = normalize( i.vNormalWs );
+		float3 worldPosition = i.vPositionWithOffsetWs + g_vHighPrecisionLightingOffsetWs.xyz;
+
+		// Blades are thin and translucent, so light bleeding through from behind matters as much
+		// as light landing on the front. Both fall off toward the root, where the canopy is dense.
+		float transmission = GrassTransmission * t;
+		float occlusion = lerp( 1.0 - GrassRootOcclusion, 1.0, t );
+
+		float3 color = GrassShade( albedo, normalWs, worldPosition, i.vPositionSs, transmission, occlusion );
+
+		// The same call ShadingModelStandard::Shade ends on, so gradient, cubemap and volumetric fog
+		// all match the rest of the scene. Without it the grass stays saturated while everything
+		// around it fades into the distance. Costs nothing when the scene has no fog - it early-outs
+		// on g_bFogEnabled.
+		return DoAtmospherics( worldPosition, i.vPositionSs.xy, float4( color, 1.0f ) );
+	}
+
+#endif // PS
+

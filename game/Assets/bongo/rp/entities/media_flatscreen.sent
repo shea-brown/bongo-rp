@@ -1,0 +1,10 @@
+{
+  "Prefab": "bongo/rp/entities/media_flatscreen.prefab",
+  "Title": "Flat screen TV",
+  "Description": "A 65-inch flat screen: aim at a wall to hang it, anywhere else it stands where you look.",
+  "Category": "Media",
+  "IncludeCode": false,
+  "__references": [],
+  "__version": 0,
+  "PreviewIcon": "bongo/rp/entities/icons/media_flatscreen.png"
+}

@@ -1,0 +1,228 @@
+@using Sandbox;
+@using Sandbox.UI;
+@namespace Bongo.Building.UI
+@inherits PanelComponent
+
+@*
+    bongo: the keypad panel (docs/base-building.md), opened by pressing E on a keypad. Civic style like the ATM:
+    Poppins, see-through frosted glass, rounded corners. Type the code with the number keys or click the pad;
+    Enter or the check key tries it, and the host answers (granted, wrong, locked out). What you type shows as
+    dots. Esc, right click or walking away closes it. The root stays transparent (a PanelComponent's root
+    always paints) and only takes the mouse while open.
+*@
+
+<root class="@(IsOpen ? "open" : "")" @onrightclick="@Close">
+    @if ( IsOpen )
+    {
+        <div class="keypad">
+            <div class="head">
+                <i>dialpad</i>
+                <label class="title">@Title</label>
+                <div class="grow"></div>
+                <div class="close" @onclick="@Close"><i>close</i></div>
+            </div>
+
+            <div class="display @StateClass">
+                @if ( Typed.Length == 0 )
+                {
+                    <label class="hint">@DisplayHint</label>
+                }
+                else
+                {
+                    <label class="dots">@(new string( '•', Typed.Length ))</label>
+                }
+            </div>
+
+            <TextEntry @ref="Entry" class="capture" MaxLength="@(KeypadCodes.MaxLength)" CharacterRegex="[0-9]" onsubmit="@Submit" />
+
+            <div class="pad">
+                @foreach ( var key in Keys )
+                {
+                    <div class="key @KeyClass( key )" @onclick="@(() => Press( key ))">
+                        @if ( key == "back" ) { <i>backspace</i> }
+                        else if ( key == "ok" ) { <i>check</i> }
+                        else { <label>@key</label> }
+                    </div>
+                }
+            </div>
+
+            @if ( !string.IsNullOrEmpty( _status ) )
+            {
+                <label class="status @StateClass">@_status</label>
+            }
+
+            <div class="foot">
+                <label class="key">Enter</label>
+                <label>to try</label>
+                <div class="grow"></div>
+                <label class="key">Esc</label>
+                <label>to close</label>
+            </div>
+        </div>
+    }
+</root>
+
+@code
+{
+    static readonly string[] Keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "back", "0", "ok"];
+
+    public static KeypadPanel Current { get; private set; }
+
+    public bool IsOpen { get; private set; }
+
+    Keypad _keypad;
+    TextEntry Entry;
+    string _status;
+    KeypadAnswer? _answer;
+    RealTimeUntil _closeAt;
+    bool _closing;
+
+    string Typed => Entry?.Text ?? "";
+    string Title => _keypad.IsValid() ? _keypad.DisplayLabel : "Keypad";
+
+    string DisplayHint => _answer switch
+    {
+        KeypadAnswer.Granted => "ACCESS GRANTED",
+        KeypadAnswer.Denied => "WRONG CODE",
+        KeypadAnswer.Locked => "LOCKED",
+        _ => "ENTER CODE",
+    };
+
+    string StateClass => _answer switch
+    {
+        KeypadAnswer.Granted => "granted",
+        KeypadAnswer.Denied or KeypadAnswer.Locked or KeypadAnswer.NoCode => "denied",
+        _ => "",
+    };
+
+    static string KeyClass( string key ) => key switch
+    {
+        "ok" => "ok",
+        "back" => "back",
+        _ => "",
+    };
+
+    public void Open( Keypad keypad )
+    {
+        if ( !keypad.IsValid() ) return;
+
+        _keypad = keypad;
+        _status = null;
+        _answer = null;
+        _closing = false;
+        IsOpen = true;
+        if ( Entry is not null ) Entry.Text = "";
+        StateHasChanged();
+    }
+
+    public void Close()
+    {
+        if ( !IsOpen ) return;
+
+        IsOpen = false;
+        _keypad = null;
+        if ( Entry is not null ) Entry.Text = "";
+        if ( InputFocus.Current == Entry ) InputFocus.Clear();
+        StateHasChanged();
+    }
+
+    void Press( string key )
+    {
+        if ( Entry is null || _closing ) return;
+
+        var text = Entry.Text ?? "";
+        if ( key == "ok" )
+        {
+            Submit();
+            return;
+        }
+
+        if ( key == "back" )
+            Entry.Text = text.Length > 0 ? text[..^1] : "";
+        else if ( text.Length < KeypadCodes.MaxLength )
+            Entry.Text = text + key;
+
+        _answer = null;
+        _status = null;
+        Sound.Play( "sounds/ui/ui.hover.sound" );
+    }
+
+    void Submit()
+    {
+        if ( !_keypad.IsValid() || _closing ) return;
+
+        var code = KeypadCodes.Digits( Typed );
+        if ( code.Length == 0 ) return;
+
+        _keypad.SubmitCode( code );
+        if ( Entry is not null ) Entry.Text = "";
+        Sound.Play( "sounds/ui/ui.select.sound" );
+    }
+
+    /// <summary>The host's answer to a code we sent.</summary>
+    public void OnAnswer( Keypad keypad, KeypadAnswer answer, float wait )
+    {
+        if ( !IsOpen || keypad != _keypad ) return;
+
+        _answer = answer;
+        _status = answer switch
+        {
+            KeypadAnswer.Granted => "Access granted.",
+            KeypadAnswer.Denied => "Wrong code.",
+            KeypadAnswer.Locked => $"Too many wrong codes. Try again in {MathF.Ceiling( wait ):0} s.",
+            _ => "This keypad has no code yet. Its owner sets one with the Keypad tool.",
+        };
+
+        if ( answer == KeypadAnswer.Granted )
+        {
+            _closing = true;
+            _closeAt = 0.8f;
+        }
+
+        StateHasChanged();
+    }
+
+    protected override void OnEnabled()
+    {
+        base.OnEnabled();
+        Current = this;
+    }
+
+    protected override void OnDisabled()
+    {
+        base.OnDisabled();
+        if ( Current == this ) Current = null;
+    }
+
+    protected override void OnUpdate()
+    {
+        if ( !IsOpen ) return;
+
+        if ( Input.EscapePressed )
+        {
+            Input.EscapePressed = false;
+            Close();
+            return;
+        }
+
+        if ( _closing && _closeAt <= 0f )
+        {
+            Close();
+            return;
+        }
+
+        var player = Player.FindLocalPlayer();
+        if ( !player.IsValid() || player.Health <= 0 || player.IsDowned || !_keypad.IsValid()
+            || player.WorldPosition.Distance( _keypad.WorldPosition ) > Keypad.UseReach )
+        {
+            Close();
+            return;
+        }
+
+        // the hidden entry takes the number keys, so typing a code doesn't switch weapons
+        if ( Entry is not null && InputFocus.Current != Entry )
+            Entry.Focus();
+    }
+
+    protected override int BuildHash() => HashCode.Combine( IsOpen, _keypad, Typed, _status, _answer );
+}

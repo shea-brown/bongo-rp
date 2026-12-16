@@ -1,0 +1,12 @@
+{
+  "Prefab": {
+    "Path": "vehicles/murphy97sp/murphy97sp.prefab"
+  },
+  "Title": "Murphy '97 SP Cruiser",
+  "Description": "Police cruiser: light bar and siren (hold H).",
+  "Category": "Vehicle",
+  "IncludeCode": false,
+  "Developer": false,
+  "__references": [],
+  "__version": 0
+}
