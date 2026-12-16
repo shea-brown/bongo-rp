@@ -1,6 +1,7 @@
 # Bongo RP
 
-An open-source DarkRP-style roleplay game for [s&box](https://sbox.game).
+An open-source DarkRP-style roleplay gamemode for [s&box](https://sbox.game) (sbox), Facepunch's successor to
+Garry's Mod. MIT licensed.
 
 ## Why this exists
 
