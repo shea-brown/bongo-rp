@@ -24,9 +24,10 @@ Some notes point at design docs under `docs/`. Those are working notes that aren
 
 ## Conventions
 
-- Keep Facepunch's files unmodified where you can. Add behaviour in files of our own (GameObjectSystems, components,
-  Superuser modules), so that re-syncing with a new Sandbox build stays a copy plus a short diff. When an edit to one
-  of their files can't be avoided, keep it to a line or two, mark it `// bongo:`, and add it to the list below.
+- Change Sandbox's own files when you need to. Mark each edit with a `// bongo:` comment and add it to the list at
+  the end of this file, because every Facepunch file we edit has to be merged by hand when a new Sandbox build comes
+  out; a file we never touched just takes their new version. If you can get the same result from a file of our own
+  (a GameObjectSystem, a component, a Superuser module, a partial class beside theirs), that's easier to keep.
 - Compiled assets (`*_c`) stay in `game/` but never go in git. Sandbox's models and textures ship compiled only, with
   no source, and deleting them breaks the editor (missing textures, no physgun). Copy them from your s&box install's
   `addons/sandbox` (the README has the command), and copy them again after re-syncing to a new Sandbox build, since

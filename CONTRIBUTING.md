@@ -15,9 +15,10 @@ There's no schedule and no promise, so a pull request might wait a while.
 ## What makes a pull request easy to merge
 
 - It does one thing. Two features are two pull requests.
-- New code goes in `game/Code/Bongo/` (or a Superuser module in `game/Code/Superuser/Modules/`). Leave Facepunch's
-  Sandbox files alone where you can; if you have to change one, keep the edit to a line or two, mark it with a
-  `// bongo:` comment, and add it to the list at the end of DEVELOPING.md.
+- New code goes in `game/Code/Bongo/` (or a Superuser module in `game/Code/Superuser/Modules/`).
+- Change Sandbox's own files when you need to. Mark each edit with a `// bongo:` comment and add it to the list at
+  the end of DEVELOPING.md, because every Facepunch file we edit has to be merged by hand when a new Sandbox build
+  comes out. If you can get the same result from a file of our own, that's easier to keep.
 - Don't edit the copies under `game/Code/ThirdParty/`. Changes to Superuser, Grass Tool or BIMP belong in their own
   repositories.
 - Anything third-party you bring in (a model, sound, cloud package, font, library) is credited in the same pull
