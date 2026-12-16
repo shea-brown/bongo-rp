@@ -9,8 +9,8 @@ it or see how it works. The open one, [sousou63/DarkRP](https://github.com/souso
 this project started, but it stopped getting updates in May 2026 and its author has said they won't keep it going
 forever.
 
-So here's another open one. Bongo RP started as a server for me and my friends, Facepunch's Sandbox with a roleplay
-layer on top, and it kept growing. Now I'm putting all of it out there.
+So here's another open one. Bongo RP started as a server for me and my friends: Facepunch's Sandbox with a roleplay
+layer on top. Now I'm putting all of it out there.
 
 ## No promises
 
